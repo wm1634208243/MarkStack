@@ -101,36 +101,34 @@ export function Notes({ data, selectedId, onSelect, onChanged, onError }: { data
         <div className="editor-wrap">
           {draft ? (
             <>
-              <div className="row">
-                <input data-testid="note-title" value={draft.title} onChange={(event: any) => setDraft({ ...draft, title: event.target.value })} />
-                <select value={draft.notebookId || ''} onChange={(event: any) => setDraft({ ...draft, notebookId: event.target.value })}>
-                  <option value="">未分类</option>
-                  {data.notebooks.map((notebook: any) => <option key={notebook.id} value={notebook.id}>{notebook.name}</option>)}
-                </select>
-                <button className="primary" onClick={save}>保存</button>
-                <button className="ghost" data-testid="note-history" type="button" onClick={() => setShowHistory((value: any) => !value)}>历史</button>
-                <button className="danger" onClick={async () => {
-                  if (!window.confirm(`删除笔记「${draft.title}」？`)) return;
-                  await run(() => api(`/api/notes/${draft.id}`, { method: 'DELETE' }));
-                  onSelect('');
-                }}>删除</button>
-                {status && <span className="muted">{status}</span>}
+              <div className="note-head">
+                <input className="note-title" data-testid="note-title" value={draft.title} onChange={(event: any) => setDraft({ ...draft, title: event.target.value })} />
+                <div className="row">
+                  <select value={draft.notebookId || ''} onChange={(event: any) => setDraft({ ...draft, notebookId: event.target.value })}>
+                    <option value="">未分类</option>
+                    {data.notebooks.map((notebook: any) => <option key={notebook.id} value={notebook.id}>{notebook.name}</option>)}
+                  </select>
+                  <button className="ghost" data-testid="note-history" type="button" onClick={() => setShowHistory((value: any) => !value)}>历史</button>
+                  <button className="danger" onClick={async () => {
+                    if (!window.confirm(`删除笔记「${draft.title}」？`)) return;
+                    await run(() => api(`/api/notes/${draft.id}`, { method: 'DELETE' }));
+                    onSelect('');
+                  }}>删除</button>
+                  <button className="primary" onClick={save}>保存</button>
+                  {status && <span className="muted">{status}</span>}
+                </div>
               </div>
-              <div className="toolbar" data-testid="markdown-toolbar">
+              <div className="mdbar" data-testid="markdown-toolbar">
                 {[
-                  ['粗体', '**', '**'],
-                  ['斜体', '*', '*'],
-                  ['删除线', '~~', '~~'],
-                  ['代码', '`', '`'],
-                  ['链接', '[', '](https://)'],
-                  ['图片', '![', '](https://)'],
-                  ['引用', '\n> ', ''],
-                  ['列表', '\n- ', ''],
-                  ['任务', '\n- [ ] ', ''],
-                  ['表格', '\n| 列 | 列 |\n| --- | --- |\n|  |  |\n', ''],
-                  ['分隔线', '\n---\n', ''],
-                ].map(([label, before, after]) => (
-                  <button key={label} type="button" className="tiny" onClick={() => wrap(before, after)}>{label}</button>
+                  [['粗体', '**', '**'], ['斜体', '*', '*'], ['删除线', '~~', '~~'], ['代码', '`', '`']],
+                  [['链接', '[', '](https://)'], ['图片', '![', '](https://)']],
+                  [['引用', '\n> ', ''], ['列表', '\n- ', ''], ['任务', '\n- [ ] ', ''], ['表格', '\n| 列 | 列 |\n| --- | --- |\n|  |  |\n', ''], ['分隔线', '\n---\n', '']],
+                ].map((group, groupIndex) => (
+                  <span key={groupIndex} className="mdbar-group">
+                    {group.map(([label, before, after]) => (
+                      <button key={label} type="button" onClick={() => wrap(before, after)}>{label}</button>
+                    ))}
+                  </span>
                 ))}
               </div>
               {showHistory && (

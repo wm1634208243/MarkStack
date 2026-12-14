@@ -155,17 +155,21 @@ export function App() {
             <h1>MarkStack</h1>
           </div>
           <div className="search-launch">
-            <input readOnly placeholder="搜索书签和笔记" aria-label="搜索书签和笔记" data-testid="search-open" onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)} />
-            <span className="kbd">⌘K</span>
+            <input readOnly placeholder="搜索书签和笔记" aria-label="搜索书签和笔记，快捷键 Ctrl+K 或 Cmd+K" data-testid="search-open" onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)} />
+            <span className="kbd" title="Ctrl+K 或 Cmd+K">Ctrl+K / ⌘K</span>
           </div>
           <div className="who">{user.username}</div>
         </header>
         <div className="body">
           <aside className="side">
+            <p className="side-label">资料库</p>
             {nav.map(([id, label, testId]) => (
-              <button key={id} className={`nav-btn ${view === id ? 'active' : ''}`} data-testid={testId} onClick={() => setView(id)}>{label}</button>
+              <button key={id} className={`nav-btn ${view === id ? 'active' : ''}`} data-testid={testId} onClick={() => setView(id)}>
+                <NavIcon name={id} />
+                {label}
+              </button>
             ))}
-            <p className="hint">Ctrl+Shift+N 新建笔记，Ctrl+Shift+B 新建书签，Ctrl+Shift+Y 换肤。</p>
+            <p className="hint side-foot">Ctrl+K / ⌘K 搜索。Ctrl+Shift+N 新建笔记，Ctrl+Shift+B 新建书签，Ctrl+Shift+Y 换肤。</p>
           </aside>
           <main className="main">
             {error && <p className="error">{error}</p>}
@@ -204,6 +208,22 @@ export function App() {
         />
       )}
     </div>
+  );
+}
+
+function NavIcon({ name }: { name: View }) {
+  const paths: Record<View, string> = {
+    bookmarks: 'M5 4.5h8.5A1.5 1.5 0 0 1 15 6v11.2l-5-2.4-5 2.4V6A1.5 1.5 0 0 1 6.5 4.5H5z',
+    later: 'M10 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 2.2V10l2.6 1.6',
+    notes: 'M5 4.5h7l3.5 3.5V16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zm7 0V8h3.2',
+    trash: 'M6 7h8M8 7V5.8h4V7M7.2 7l.6 8.2h4.4l.6-8.2',
+    tools: 'M8 12.5 4.8 15.2a1 1 0 0 1-1.4-1.4L6.6 11A4.2 4.2 0 1 1 11 14.8l2.6 2.6a1 1 0 0 1-1.4 1.4L9.6 16.2',
+    settings: 'M10 7.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM10 3.5v1.6M10 14.9v1.6M4.2 6.2l1.3 1M14.5 13.8l1.3 1M3.5 10h1.6M14.9 10h1.6M4.2 13.8l1.3-1M14.5 6.2l1.3-1',
+  };
+  return (
+    <svg className="nav-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

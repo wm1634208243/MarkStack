@@ -22,6 +22,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
   const [tag, setTag] = useState('');
   const [listId, setListId] = useState('');
   const [dialog, setDialog] = useState<any>(null);
+  const [menuId, setMenuId] = useState('');
 
   useEffect(() => {
     const open = () => setDialog({ type: 'bookmark' });
@@ -161,28 +162,34 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
                     <div className="avatar" style={{ background: `hsl(${hue(hostOf(bookmark.url))} 42% 32%)` }}>
                       {(hostOf(bookmark.url)[0] || 'M').toUpperCase()}
                     </div>
-                    <div>
+                    <button className="card-open" onClick={() => openHttp(bookmark)}>
                       <h3>{bookmark.title}</h3>
                       <p>{hostOf(bookmark.url)}</p>
+                    </button>
+                    <div className="menu">
+                      <button className="icon-btn" aria-label="更多操作" aria-expanded={menuId === bookmark.id} onClick={() => setMenuId(menuId === bookmark.id ? '' : bookmark.id)}>···</button>
+                      {menuId === bookmark.id && (
+                        <div className="menu-pop" role="menu">
+                          <button type="button" onClick={() => { setMenuId(''); openHttp(bookmark); }}>打开</button>
+                          <button type="button" onClick={() => { setMenuId(''); run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { pinned: !bookmark.pinned } })); }}>{bookmark.pinned ? '取消置顶' : '置顶'}</button>
+                          <button type="button" onClick={() => { setMenuId(''); run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { read: !bookmark.read } })); }}>{bookmark.read ? '标为未读' : '标为已读'}</button>
+                          <button type="button" onClick={() => { setMenuId(''); run(async () => { await api(`/api/bookmarks/${bookmark.id}/archive`, { method: 'POST' }); }); }}>存档</button>
+                          <button type="button" onClick={() => { setMenuId(''); setDialog({ type: 'bookmark', bookmark }); }}>编辑</button>
+                          <button type="button" onClick={() => { setMenuId(''); move(bookmark, -1); }}>上移</button>
+                          <button type="button" onClick={() => { setMenuId(''); move(bookmark, 1); }}>下移</button>
+                          <button type="button" className="danger" onClick={() => { setMenuId(''); remove(bookmark); }}>删除</button>
+                        </div>
+                      )}
                     </div>
                   </div>
                   {bookmark.description && <p className="clamp">{bookmark.description}</p>}
                   {bookmark.note && <p className="clamp">附注：{bookmark.note}</p>}
                   <div className="tags">
                     {bookmark.tags.map((name: any) => <span key={name} className="tag">{name}</span>)}
-                    {bookmark.pinned && <span className="tag">置顶</span>}
-                    {bookmark.linkStatus === 'broken' && <span className="tag">失效</span>}
+                    {bookmark.pinned && <span className="tag pin">置顶</span>}
+                    {bookmark.linkStatus === 'broken' && <span className="tag bad">失效</span>}
                     {!bookmark.read && <span className="tag">未读</span>}
-                  </div>
-                  <div className="card-actions">
-                    <button className="tiny" onClick={() => openHttp(bookmark)}>打开</button>
-                    <button className="tiny" onClick={() => run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { pinned: !bookmark.pinned } }))}>{bookmark.pinned ? '取消置顶' : '置顶'}</button>
-                    <button className="tiny" onClick={() => run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { read: !bookmark.read } }))}>{bookmark.read ? '标为未读' : '标为已读'}</button>
-                    <button className="tiny" onClick={() => run(async () => { await api(`/api/bookmarks/${bookmark.id}/archive`, { method: 'POST' }); onError(''); })}>存档</button>
-                    <button className="tiny" onClick={() => setDialog({ type: 'bookmark', bookmark })}>编辑</button>
-                    <button className="tiny" onClick={() => move(bookmark, -1)}>上移</button>
-                    <button className="tiny" onClick={() => move(bookmark, 1)}>下移</button>
-                    <button className="tiny danger" onClick={() => remove(bookmark)}>删除</button>
+                    {bookmark.hasArchive && <span className="tag">已存档</span>}
                   </div>
                 </article>
               ))}
