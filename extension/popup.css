@@ -1,24 +1,66 @@
 :root {
-  color: #1c1c1e;
+  color: #1d1d1f;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
-  background: #e6e7ec;
+  --accent: #007aff;
 }
-body { width: 340px; margin: 0; padding: 0 12px 12px; }
-header { display: flex; gap: 10px; align-items: center; margin: 0 -12px 12px; padding: 14px 12px; background: #0a66d8; color: white; }
-header p { margin: 0; color: rgba(255,255,255,.82); font-size: 12px; }
+body {
+  width: 340px;
+  margin: 0;
+  padding: 12px;
+  background:
+    radial-gradient(220px 140px at 0% 0%, rgba(0, 122, 255, .35), transparent 70%),
+    radial-gradient(180px 120px at 100% 0%, rgba(255, 255, 255, .7), transparent 60%),
+    #c5d0de;
+}
+header {
+  display: flex; gap: 10px; align-items: center;
+  margin: 0 0 10px; padding: 10px 12px;
+  border-radius: 18px;
+  color: #1d1d1f;
+  background: rgba(243, 246, 251, .55);
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 8px 20px rgba(24, 36, 64, .1);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+header p { margin: 0; color: #5c6370; font-size: 12px; }
 header strong { font-size: 15px; letter-spacing: -0.02em; }
-.mark { width: 32px; height: 32px; border-radius: 9px; background: white; display: grid; align-content: center; gap: 3px; padding: 7px; }
-.mark span { display: block; height: 3px; border-radius: 99px; background: #0a66d8; }
+.mark {
+  width: 32px; height: 32px; border-radius: 10px;
+  background: linear-gradient(180deg, #4da3ff, #007aff);
+  display: grid; align-content: center; gap: 3px; padding: 7px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+}
+.mark span { display: block; height: 3px; border-radius: 99px; background: #fff; }
 .mark span:nth-child(2) { width: 74%; }
-.mark span:nth-child(3) { width: 52%; background: #d6e6ff; }
-form { display: grid; gap: 8px; margin: 0 0 8px; padding: 10px; background: white; border: 1px solid rgba(0,0,0,.08); border-radius: 12px; }
+.mark span:nth-child(3) { width: 52%; opacity: .75; }
+form {
+  display: grid; gap: 8px; margin: 0 0 8px; padding: 12px;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 18px;
+  box-shadow: 0 8px 20px rgba(24, 36, 64, .06);
+}
 .row { display: flex; gap: 8px; }
-label { display: grid; gap: 4px; font-size: 12px; color: #6e6e73; }
-input, select, textarea, button { font: inherit; border-radius: 8px; }
-input, select, textarea { border: 1px solid rgba(0,0,0,.12); padding: 7px 8px; background: #fafafa; width: 100%; box-sizing: border-box; }
-button { border: 0; background: #0a66d8; color: white; padding: 8px 10px; cursor: pointer; font-weight: 650; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-button.ghost { background: white; color: #1c1c1e; border: 1px solid rgba(0,0,0,.12); box-shadow: none; }
+label { display: grid; gap: 4px; font-size: 12px; color: #5c6370; }
+input, select, textarea, button { font: inherit; border-radius: 10px; }
+input, select, textarea {
+  border: 0; padding: 8px 10px; width: 100%; box-sizing: border-box;
+  background: rgba(255,255,255,.85);
+  box-shadow: inset 0 0 0 1px rgba(28, 28, 30, .1);
+}
+button {
+  border: 0; color: white; padding: 8px 10px; cursor: pointer; font-weight: 650;
+  background: linear-gradient(180deg, #4da3ff, #007aff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 12px rgba(0, 122, 255, .28);
+}
+button.ghost {
+  background: rgba(255,255,255,.7); color: #1d1d1f;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+}
 .save-actions { display: grid; grid-template-columns: 1fr; gap: 6px; }
-#save-web { background: white; color: #0a66d8; box-shadow: inset 0 0 0 1.5px #0a66d8; }
+#save-web {
+  background: rgba(255,255,255,.8); color: #007aff;
+  box-shadow: inset 0 0 0 1.5px #007aff;
+}
 .check { display: flex; gap: 6px; align-items: center; color: #1d1d1f; width: auto; }
-#status { min-height: 2.4em; font-size: 12px; color: #6e6e73; white-space: pre-wrap; margin: 0; }
+#status { min-height: 2.4em; font-size: 12px; color: #5c6370; white-space: pre-wrap; margin: 0; }

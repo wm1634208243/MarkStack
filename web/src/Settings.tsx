@@ -9,9 +9,9 @@ const EMPTY: ThemeTokens = {
   id: '',
   name: '我的皮肤',
   appearance: 'light',
-  accent: '#0071e3',
-  background: '#ececef',
-  sidebar: '#f5f5f7',
+  accent: '#007aff',
+  background: '#c5d0de',
+  sidebar: '#f3f6fb',
   text: '#1d1d1f',
   radius: 12,
   fontSize: 14,
@@ -81,7 +81,7 @@ export function Settings({
         <p className="hint">未选择皮肤时跟随系统浅色或深色。Ctrl+Shift+Y 可以轮换。</p>
         <div className="theme-grid">
           <button className={`theme-card ${themeId === 'system' ? 'active' : ''}`} onClick={() => onTheme('system')}>
-            <span className="swatch" style={{ background: '#ececef' }}><b style={{ background: '#f5f5f7' }} /><em><i style={{ background: '#0a66d8' }} /></em></span>
+            <span className="swatch" style={{ background: '#c5d0de' }}><b style={{ background: '#f3f6fb' }} /><em><i style={{ background: '#007aff' }} /></em></span>
             跟随系统
           </button>
           {BUILTIN_THEMES.map((theme) => (

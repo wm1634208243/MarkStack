@@ -294,7 +294,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
 function FolderNode({ folder, folders, selectedId, onSelect, depth = 0 }: any) {
   const children = folders.filter((item: any) => item.parentId === folder.id).sort(byPosition);
   return (
-    <div>
+    <div className="folder-node">
       <button className={`tree-btn ${selectedId === folder.id ? 'active' : ''}`} style={{ paddingLeft: 10 + depth * 12 }} onClick={() => onSelect(folder.id)}>
         {folder.special ? (SPECIAL_LABEL[folder.special as keyof typeof SPECIAL_LABEL] || folder.name) : folder.name}
       </button>
