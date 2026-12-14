@@ -1,0 +1,21 @@
+:root {
+  color: #1e1914;
+  font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+body { width: 320px; margin: 0; padding: 14px; background: #f7f3ec; }
+header { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+header p { margin: 0; color: #6e655c; font-size: 12px; }
+.mark { width: 32px; height: 32px; border-radius: 9px; background: #0f6a52; display: grid; align-content: center; gap: 3px; padding: 7px; }
+.mark span { display: block; height: 3px; border-radius: 99px; background: #f6f1e7; }
+.mark span:nth-child(2) { width: 74%; }
+.mark span:nth-child(3) { width: 52%; background: #f3c7b8; }
+form, .row { display: flex; gap: 8px; flex-wrap: wrap; }
+textarea { width: 100%; box-sizing: border-box; border: 1px solid #e3d8c8; border-radius: 10px; }
+.check { display: flex; gap: 6px; align-items: center; }
+form { flex-direction: column; margin-bottom: 8px; }
+label { display: grid; gap: 4px; font-size: 12px; color: #6e655c; }
+input, button { font: inherit; border-radius: 10px; }
+input { border: 1px solid #e3d8c8; padding: 8px; }
+button { border: 0; background: #0f6a52; color: white; padding: 8px 10px; cursor: pointer; }
+button.ghost { background: white; color: #1e1914; border: 1px solid #e3d8c8; }
+#status { min-height: 2.5em; font-size: 12px; color: #6e655c; white-space: pre-wrap; }

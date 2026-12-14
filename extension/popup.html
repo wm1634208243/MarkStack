@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MarkStack</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <strong>MarkStack</strong>
+        <p>浏览器书签同步</p>
+      </div>
+    </header>
+    <form id="form">
+      <label>服务器地址<input id="server" type="url" required placeholder="http://127.0.0.1:8787" /></label>
+      <label>用户名<input id="username" autocomplete="username" required /></label>
+      <label>密码<input id="password" type="password" autocomplete="current-password" /></label>
+      <div class="row">
+        <button id="login" type="submit">登录并同步</button>
+        <button id="logout" type="button" class="ghost">退出</button>
+      </div>
+    </form>
+    <form id="save-form">
+      <label>保存到<select id="folder"></select></label>
+      <label>标签<input id="tags" placeholder="用逗号分隔" /></label>
+      <label>短注<textarea id="note" rows="3"></textarea></label>
+      <label class="check"><input id="archive" type="checkbox" checked /> 保存页面文字</label>
+      <div class="row">
+        <button id="sync" type="button" class="ghost">立即同步</button>
+        <button id="save" type="submit">保存当前页面</button>
+      </div>
+    </form>
+    <p id="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

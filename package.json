@@ -1,0 +1,23 @@
+{
+  "name": "markstack",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c green,blue \"npm run dev -w @markstack/server\" \"npm run dev -w @markstack/web\"",
+    "start": "node --disable-warning=ExperimentalWarning server/src/index.ts",
+    "typecheck": "npm run typecheck -w @markstack/server && npm run typecheck -w @markstack/web",
+    "test": "npm run typecheck && node --disable-warning=ExperimentalWarning --test server/test/*.test.ts",
+    "build": "npm run typecheck && npm run build -w @markstack/web",
+    "package:extension": "node scripts/package-extension.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

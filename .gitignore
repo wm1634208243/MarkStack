@@ -1,0 +1,8 @@
+node_modules
+web/dist
+dist
+data
+*.sqlite
+*.sqlite-*
+*.sqlite-journal
+.DS_Store
