@@ -303,6 +303,16 @@ export function planReconcile({ localNodes, remote, state = {}, createId }) {
 
   for (const bookmark of bookmarks) {
     if (bookmark.deletedAt) continue;
+    if (bookmark.browserSync === false) {
+      const browserId = serverToBrowser[bookmark.id];
+      if (browserId && shadow[browserId]?.serverId === bookmark.id && localById.has(browserId)) {
+        ops.push({ type: 'remove', browserId });
+        removed.add(browserId);
+        delete shadow[browserId];
+        delete serverToBrowser[bookmark.id];
+      }
+      continue;
+    }
     const parentBrowserId = parentBrowser(bookmark.folderId);
     if (!parentBrowserId) {
       pending += 1;

@@ -123,6 +123,7 @@ function migrate(db: any) {
   addBookmark('archive_text', `ALTER TABLE bookmarks ADD COLUMN archive_text TEXT NOT NULL DEFAULT ''`);
   addBookmark('archived_at', `ALTER TABLE bookmarks ADD COLUMN archived_at INTEGER`);
   addBookmark('purged_at', `ALTER TABLE bookmarks ADD COLUMN purged_at INTEGER`);
+  addBookmark('browser_sync', `ALTER TABLE bookmarks ADD COLUMN browser_sync INTEGER NOT NULL DEFAULT 1`);
   db.exec(`
     CREATE TABLE IF NOT EXISTS themes (
       id TEXT PRIMARY KEY,
@@ -281,6 +282,7 @@ function mapBookmark(row: any, tags: any, listIds: any) {
     linkError: row.link_error || '',
     hasArchive: Boolean(String(row.archive_text || '').trim()),
     archivedAt: row.archived_at ?? null,
+    browserSync: row.browser_sync !== 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
@@ -510,11 +512,12 @@ export function createBookmark(db: any, input: any) {
     const now = Date.now();
     const id = crypto.randomUUID();
     const position = input.position == null ? nextPosition(db, folder.id) : cleanPosition(input.position);
+    const browserSync = input.browserSync === false ? 0 : 1;
     db.prepare(`
       INSERT INTO bookmarks (
-        id, folder_id, title, url, description, note, position, created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-    `).run(id, folder.id, title, url, description, note, position, now, now);
+        id, folder_id, title, url, description, note, position, browser_sync, created_at, updated_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    `).run(id, folder.id, title, url, description, note, position, browserSync, now, now);
     replaceTags(db, id, Array.isArray(input.tags) ? input.tags : []);
     bump(db);
     return listBookmarks(db).find((bookmark: any) => bookmark.id === id);
@@ -544,8 +547,11 @@ export function updateBookmark(db: any, id: any, input: any) {
     }
     if (input.read === true) {
       db.prepare(`UPDATE bookmarks SET read_at = ? WHERE id = ?`).run(Date.now(), id);
-    } else if (input.read === false) {
+    } else     if (input.read === false) {
       db.prepare(`UPDATE bookmarks SET read_at = NULL WHERE id = ?`).run(id);
+    }
+    if (input.browserSync != null) {
+      db.prepare(`UPDATE bookmarks SET browser_sync = ? WHERE id = ?`).run(input.browserSync ? 1 : 0, id);
     }
     bump(db);
     return listBookmarks(db).find((bookmark: any) => bookmark.id === id);
@@ -845,6 +851,7 @@ export function syncSnapshot(db: any) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
+    browserSync: row.browser_sync !== 0,
   }));
   return { revision: getRevision(db), serverTime: Date.now(), folders, bookmarks };
 }

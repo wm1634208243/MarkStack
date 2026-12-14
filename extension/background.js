@@ -250,6 +250,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: false, message: '只能保存 http 或 https 页面' });
         return;
       }
+      const browserSync = message.browserSync !== false;
       const bookmark = await request(config, '/api/bookmarks', {
         method: 'POST',
         body: {
@@ -258,6 +259,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           url: tab.url,
           tags: String(message.tags || '').split(/[,，]/).map((tag) => tag.trim()).filter(Boolean),
           note: message.note || '',
+          browserSync,
         },
       });
       if (message.archive) {
@@ -265,11 +267,23 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           await request(config, `/api/bookmarks/${bookmark.id}/archive`, { method: 'POST' });
         } catch (error) {
           await reconcile();
-          sendResponse({ ok: true, message: `已保存。页面存档没有抓取：${error.message || error}` });
+          sendResponse({
+            ok: true,
+            message: browserSync
+              ? `已保存到浏览器书签。页面存档没有抓取：${error.message || error}`
+              : `已只保存到 MarkStack。页面存档没有抓取：${error.message || error}`,
+          });
           return;
         }
       }
-      sendResponse(await reconcile());
+      const result = await reconcile();
+      sendResponse({
+        ...result,
+        ok: result.ok !== false,
+        message: browserSync
+          ? '已保存，并同步到浏览器书签'
+          : '已只保存到 MarkStack，未加入浏览器书签',
+      });
     }
   })().catch((error) => sendResponse({ ok: false, message: error.message || String(error) }));
   return true;

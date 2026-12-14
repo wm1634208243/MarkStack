@@ -77,14 +77,16 @@ async function loadFolders() {
 
 document.querySelector('#save-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const browserSync = event.submitter?.id !== 'save-web';
   const result = await send({
     type: 'save',
+    browserSync,
     folderId: document.querySelector('#folder').value,
     tags: document.querySelector('#tags').value,
     note: document.querySelector('#note').value,
     archive: document.querySelector('#archive').checked,
   });
-  show(result?.ok ? (result.message || '已保存，并同步到浏览器书签') : (result?.message || '保存失败'));
+  show(result?.message || (result?.ok ? '已保存' : '保存失败'));
   await refresh();
 });
 

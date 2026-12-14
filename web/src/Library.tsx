@@ -175,6 +175,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
                           <button type="button" onClick={() => { setMenuId(''); run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { read: !bookmark.read } })); }}>{bookmark.read ? '标为未读' : '标为已读'}</button>
                           <button type="button" onClick={() => { setMenuId(''); run(async () => { await api(`/api/bookmarks/${bookmark.id}/archive`, { method: 'POST' }); }); }}>存档</button>
                           <button type="button" onClick={() => { setMenuId(''); setDialog({ type: 'bookmark', bookmark }); }}>编辑</button>
+                          <button type="button" onClick={() => { setMenuId(''); run(() => api(`/api/bookmarks/${bookmark.id}`, { method: 'PATCH', body: { browserSync: !bookmark.browserSync } })); }}>{bookmark.browserSync === false ? '同步到浏览器' : '仅保留在网页'}</button>
                           <button type="button" onClick={() => { setMenuId(''); move(bookmark, -1); }}>上移</button>
                           <button type="button" onClick={() => { setMenuId(''); move(bookmark, 1); }}>下移</button>
                           <button type="button" className="danger" onClick={() => { setMenuId(''); remove(bookmark); }}>删除</button>
@@ -190,6 +191,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
                     {bookmark.linkStatus === 'broken' && <span className="tag bad">失效</span>}
                     {!bookmark.read && <span className="tag">未读</span>}
                     {bookmark.hasArchive && <span className="tag">已存档</span>}
+                    {bookmark.browserSync === false && <span className="tag web-only">仅网页</span>}
                   </div>
                 </article>
               ))}

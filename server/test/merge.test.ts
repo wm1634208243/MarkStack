@@ -271,6 +271,56 @@ test('remote reorder is applied when the browser copy is clean', () => {
   assert.deepEqual(reorder.orderedBrowserIds, ['b', 'a']);
 });
 
+test('MarkStack-only bookmarks are not created in the browser and are not deleted for being absent', () => {
+  const remote = {
+    folders: roots(),
+    bookmarks: [
+      { id: 'web-only', folderId: 'toolbar', title: '只在网页', url: 'https://example.com/only', position: 0, updatedAt: 4, deletedAt: null, browserSync: false },
+      { id: 'synced', folderId: 'toolbar', title: '浏览器里也有', url: 'https://example.com/both', position: 1, updatedAt: 4, deletedAt: null, browserSync: true },
+    ],
+  };
+  const localNodes = [
+    ...localRoots(),
+    { id: 'chrome-both', parentId: '1', title: '浏览器里也有', url: 'https://example.com/both', index: 0 },
+  ];
+  const state = {
+    shadow: {
+      'chrome-both': { serverId: 'synced', title: '浏览器里也有', url: 'https://example.com/both', parentBrowserId: '1', index: 0, remotePosition: 1, isFolder: false, remoteUpdatedAt: 4, special: null },
+    },
+    serverToBrowser: { toolbar: '1', synced: 'chrome-both' },
+  };
+  const plan = planReconcile({ localNodes, remote, state, createId });
+  assert.equal(plan.ops.some((op: any) => op.type === 'createBookmark'), false);
+  assert.equal(plan.ops.some((op: any) => op.type === 'remove'), false);
+  assert.equal(plan.push.deleteBookmarkIds.includes('web-only'), false);
+  assert.equal(plan.push.bookmarks.some((item: any) => item.id === 'web-only'), false);
+});
+
+test('turning browser sync back on creates the bookmark without touching a different Chrome copy', () => {
+  const plan = planReconcile({
+    localNodes: [
+      ...localRoots(),
+      { id: 'chrome-other', parentId: '1', title: '另一条', url: 'https://example.com/other', index: 0 },
+    ],
+    remote: {
+      folders: roots(),
+      bookmarks: [
+        { id: 'web-only', folderId: 'toolbar', title: '只在网页', url: 'https://example.com/only', position: 0, updatedAt: 9, deletedAt: null, browserSync: true },
+        { id: 'synced', folderId: 'toolbar', title: '另一条', url: 'https://example.com/other', position: 1, updatedAt: 4, deletedAt: null, browserSync: true },
+      ],
+    },
+    state: {
+      shadow: {
+        'chrome-other': { serverId: 'synced', title: '另一条', url: 'https://example.com/other', parentBrowserId: '1', index: 0, remotePosition: 1, isFolder: false, remoteUpdatedAt: 4, special: null },
+      },
+      serverToBrowser: { toolbar: '1', synced: 'chrome-other' },
+    },
+    createId,
+  });
+  assert.equal(plan.ops.some((op: any) => op.type === 'createBookmark' && op.serverId === 'web-only' && op.url === 'https://example.com/only'), true);
+  assert.equal(plan.ops.some((op: any) => op.type === 'remove' && op.browserId === 'chrome-other'), false);
+});
+
 test('a dirty local reorder wins over the server', () => {
   const state = {
     shadow: {

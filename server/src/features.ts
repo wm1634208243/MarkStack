@@ -416,7 +416,7 @@ export function restoreBackup(db: any, payload: any, userId: string) {
     insertRows(db, 'folders', library.folders, ['id', 'parent_id', 'name', 'position', 'special', 'created_at', 'updated_at', 'deleted_at']);
     insertRows(db, 'bookmarks', library.bookmarks, [
       'id', 'folder_id', 'title', 'url', 'description', 'note', 'position', 'created_at', 'updated_at', 'deleted_at',
-      'pinned', 'read_at', 'link_status', 'link_checked_at', 'link_error', 'archive_text', 'archived_at', 'purged_at',
+      'pinned', 'read_at', 'link_status', 'link_checked_at', 'link_error', 'archive_text', 'archived_at', 'purged_at', 'browser_sync',
     ]);
     insertRows(db, 'tags', library.tags, ['id', 'name']);
     insertRows(db, 'bookmark_tags', library.bookmarkTags, ['bookmark_id', 'tag_id']);

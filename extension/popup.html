@@ -29,7 +29,10 @@
       <label class="check"><input id="archive" type="checkbox" checked /> 保存页面文字</label>
       <div class="row">
         <button id="sync" type="button" class="ghost">立即同步</button>
-        <button id="save" type="submit">保存当前页面</button>
+      </div>
+      <div class="row save-actions">
+        <button id="save-web" type="submit" value="web">仅保存到 MarkStack</button>
+        <button id="save-both" type="submit" value="both">保存并同步到浏览器</button>
       </div>
     </form>
     <p id="status"></p>
