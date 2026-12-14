@@ -6,6 +6,7 @@ import { SearchDialog } from './SearchDialog';
 import { Settings } from './Settings';
 import { Tools } from './Tools';
 import { Trash } from './Trash';
+import { ExtensionPrompt } from './ExtensionPrompt';
 import { applyTheme, nextThemeId, resolveTheme, type ThemeTokens } from './theme';
 
 type View = 'bookmarks' | 'later' | 'notes' | 'trash' | 'tools' | 'settings';
@@ -172,6 +173,7 @@ export function App() {
             <p className="hint side-foot">Ctrl+K / ⌘K 搜索。Ctrl+Shift+N 新建笔记，Ctrl+Shift+B 新建书签，Ctrl+Shift+Y 换肤。</p>
           </aside>
           <main className="main">
+            <ExtensionPrompt />
             {error && <p className="error">{error}</p>}
             {data && view === 'bookmarks' && <Library data={data} mode="all" onChanged={refresh} onError={setError} />}
             {data && view === 'later' && <Library data={data} mode="unread" onChanged={refresh} onError={setError} />}

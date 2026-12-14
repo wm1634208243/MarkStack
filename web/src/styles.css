@@ -125,6 +125,7 @@ input:focus, textarea:focus, select:focus { box-shadow: inset 0 0 0 2px var(--ac
   box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 14px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .primary:hover { background: var(--jade-2); }
+a.primary { display: inline-flex; align-items: center; justify-content: center; width: auto; text-decoration: none; }
 .ghost, .tiny {
   background: color-mix(in srgb, var(--surface) 55%, transparent);
   color: var(--ink);
@@ -229,6 +230,22 @@ input:focus, textarea:focus, select:focus { box-shadow: inset 0 0 0 2px var(--ac
 }
 .main-head .row .primary, .note-head .row .primary { border-radius: 999px; }
 .banner { background: #fff4e5; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; color: #7a4b00; }
+.install-banner {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: var(--pane);
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(28px) saturate(1.7);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+}
+.install-banner h2 { margin: 0; font-size: 16px; letter-spacing: -0.02em; }
+.install-banner p { margin: 4px 0 0; }
+.install-banner ol { margin: 0; padding-left: 1.2em; color: var(--muted); font-size: 13px; }
+.install-banner li + li { margin-top: 4px; }
 .folder-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 
 .library { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }

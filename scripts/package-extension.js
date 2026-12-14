@@ -18,6 +18,7 @@ const required = [
   'popup.html',
   'popup.js',
   'popup.css',
+  'presence.js',
   ...Object.values(manifest.icons || {}),
 ];
 for (const file of required) {

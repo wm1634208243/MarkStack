@@ -1,7 +1,9 @@
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createServer } from 'node:http';
+import { zipExtensionDirectory } from './extensionZip.ts';
 import {
   changePassword,
   ensureDefaultUser,
@@ -279,6 +281,20 @@ export function createApp(options: any = {}) {
     res.send(exportNotesMarkdown(db));
   }));
   app.post('/api/import/backup', requireAuth, send((req: any) => restoreBackup(db, req.body || {}, req.user.id)));
+
+  app.get('/api/extension/package', requireAuth, (_req: any, res: any, next: any) => {
+    try {
+      const extensionDir = options.extensionDir || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../extension');
+      const body = zipExtensionDirectory(extensionDir);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="markstack-extension.zip"');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(body);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.use('/api', (_req: any, _res: any, next: any) => next(new HttpError(404, '没有这个接口', 'not_found')));
 
