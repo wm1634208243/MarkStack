@@ -54,7 +54,7 @@ export function Settings({
     <div className="settings" data-testid="settings-view">
       <h2>设置</h2>
       <p className="muted">登录账号：{user.username}。这是单用户服务，没有注册，也没有多用户隔离。</p>
-      <form className="stack" onSubmit={async (event) => {
+      <form className="stack sheet" onSubmit={async (event) => {
         event.preventDefault();
         setError('');
         try {
@@ -80,15 +80,20 @@ export function Settings({
         <h3>外观</h3>
         <p className="hint">未选择皮肤时跟随系统浅色或深色。Ctrl+Shift+Y 可以轮换。</p>
         <div className="theme-grid">
-          <button className={`theme-card ${themeId === 'system' ? 'active' : ''}`} onClick={() => onTheme('system')}>跟随系统</button>
+          <button className={`theme-card ${themeId === 'system' ? 'active' : ''}`} onClick={() => onTheme('system')}>
+            <span className="swatch" style={{ background: '#ececef' }}><b style={{ background: '#f5f5f7' }} /><em><i style={{ background: '#0a66d8' }} /></em></span>
+            跟随系统
+          </button>
           {BUILTIN_THEMES.map((theme) => (
-            <button key={theme.id} className={`theme-card ${themeId === theme.id ? 'active' : ''}`} style={{ background: theme.background, color: theme.text }} onClick={() => onTheme(theme.id)}>
-              <i style={{ background: theme.accent }} />{theme.name}
+            <button key={theme.id} className={`theme-card ${themeId === theme.id ? 'active' : ''}`} onClick={() => onTheme(theme.id)}>
+              <span className="swatch" style={{ background: theme.background, color: theme.text }}><b style={{ background: theme.sidebar }} /><em><i style={{ background: theme.accent }} /></em></span>
+              {theme.name}
             </button>
           ))}
           {customThemes.map((theme) => (
-            <button key={theme.id} className={`theme-card ${themeId === theme.id ? 'active' : ''}`} style={{ background: theme.background, color: theme.text }} onClick={() => onTheme(theme.id)}>
-              <i style={{ background: theme.accent }} />{theme.name}
+            <button key={theme.id} className={`theme-card ${themeId === theme.id ? 'active' : ''}`} onClick={() => onTheme(theme.id)}>
+              <span className="swatch" style={{ background: theme.background, color: theme.text }}><b style={{ background: theme.sidebar }} /><em><i style={{ background: theme.accent }} /></em></span>
+              {theme.name}
             </button>
           ))}
         </div>

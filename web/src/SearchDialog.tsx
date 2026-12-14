@@ -106,6 +106,7 @@ export function SearchDialog({ onClose, onOpenBookmark, onOpenNote }: { onClose:
             </button>
           ))}
         </div>
+        <footer className="palette-foot"><kbd>Enter</kbd> 打开当前项 <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>9</kbd> 直接打开 <kbd>Esc</kbd> 关闭 <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>⌘K</kbd></footer>
       </div>
     </div>
   );

@@ -154,20 +154,26 @@ export function Notes({ data, selectedId, onSelect, onChanged, onError }: { data
                 </div>
               )}
               <div className="split">
-                <textarea
-                  ref={editorRef}
-                  data-testid="note-editor"
-                  value={draft.content}
-                  onChange={(event: any) => setDraft({ ...draft, content: event.target.value })}
-                  onKeyDown={(event: any) => {
-                    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-                      event.preventDefault();
-                      save();
-                    }
-                  }}
-                  placeholder="用 Markdown 写笔记"
-                />
-                <div className="preview" data-testid="note-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }} />
+                <div className="doc">
+                  <div className="doc-label">原稿</div>
+                  <textarea
+                    ref={editorRef}
+                    data-testid="note-editor"
+                    value={draft.content}
+                    onChange={(event: any) => setDraft({ ...draft, content: event.target.value })}
+                    onKeyDown={(event: any) => {
+                      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                        event.preventDefault();
+                        save();
+                      }
+                    }}
+                    placeholder="用 Markdown 写笔记"
+                  />
+                </div>
+                <div className="doc">
+                  <div className="doc-label">预览</div>
+                  <div className="preview paper" data-testid="note-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }} />
+                </div>
               </div>
             </>
           ) : <div className="empty">选择或新建一篇笔记。</div>}

@@ -23,6 +23,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
   const [listId, setListId] = useState('');
   const [dialog, setDialog] = useState<any>(null);
   const [menuId, setMenuId] = useState('');
+  const [pickedId, setPickedId] = useState('');
 
   useEffect(() => {
     const open = () => setDialog({ type: 'bookmark' });
@@ -48,6 +49,8 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
     if (mode === 'unread') rows = rows.filter((bookmark: any) => !bookmark.read);
     return rows.sort((a: any, b: any) => Number(b.pinned) - Number(a.pinned) || byPosition(a, b));
   }, [data.bookmarks, data.lists, folderId, listId, tag, mode]);
+
+  const picked = bookmarks.find((bookmark: any) => bookmark.id === pickedId) || bookmarks[0] || null;
 
   const title = listId
     ? (data.lists.find((list: any) => list.id === listId)?.name || '清单')
@@ -144,7 +147,7 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
           </div>
           <button className="tiny" onClick={() => setDialog({ type: 'list' })}>新建清单</button>
         </div>
-        <div>
+        <div className="workspace">
           {folderId !== 'all' && childFolders.length > 0 && (
             <div className="folder-row">
               {childFolders.map((folder: any) => (
@@ -153,11 +156,15 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
             </div>
           )}
           {bookmarks.length === 0 ? (
-            <div className="empty">这个位置还没有书签。可以新建、导入浏览器导出的 HTML，或用扩展同步。</div>
+            <div className="empty-stage">
+              <div className="empty-mark" aria-hidden="true" />
+              <strong>这里还没有书签</strong>
+              <p>新建一条、导入 HTML，或用扩展保存当前页面。</p>
+            </div>
           ) : (
             <div className="cards">
               {bookmarks.map((bookmark: any) => (
-                <article key={bookmark.id} className="card" data-testid="bookmark-card">
+                <article key={bookmark.id} className={`card ${picked?.id === bookmark.id ? 'is-picked' : ''}`} data-testid="bookmark-card" onClick={() => setPickedId(bookmark.id)}>
                   <div className="card-top">
                     <div className="avatar" style={{ background: `hsl(${hue(hostOf(bookmark.url))} 42% 32%)` }}>
                       {(hostOf(bookmark.url)[0] || 'M').toUpperCase()}
@@ -195,8 +202,43 @@ export function Library({ data, onChanged, onError, mode = 'all' }: { data: any;
                   </div>
                 </article>
               ))}
+              <div className="list-foot">共 {bookmarks.length} 条 · 点一条查看右侧详情</div>
             </div>
           )}
+          <aside className="inspector" data-testid="bookmark-inspector">
+            {picked ? (
+              <>
+                <div className="inspector-hero">
+                  <div className="avatar lg" style={{ background: `hsl(${hue(hostOf(picked.url))} 42% 32%)` }}>{(hostOf(picked.url)[0] || 'M').toUpperCase()}</div>
+                  <h3>{picked.title}</h3>
+                  <p className="muted">{hostOf(picked.url)}</p>
+                </div>
+                <dl className="meta">
+                  <div><dt>地址</dt><dd>{picked.url}</dd></div>
+                  <div><dt>同步</dt><dd>{picked.browserSync === false ? '只保存在 MarkStack' : '会同步到浏览器书签'}</dd></div>
+                  <div><dt>状态</dt><dd>{[picked.read ? '已读' : '未读', picked.pinned ? '置顶' : '', picked.hasArchive ? '已存档' : ''].filter(Boolean).join(' · ')}</dd></div>
+                </dl>
+                {picked.description && <p>{picked.description}</p>}
+                {picked.note && <p>附注：{picked.note}</p>}
+                <div className="tags">
+                  {picked.browserSync === false && <span className="tag web-only">仅网页</span>}
+                  {picked.tags?.map((name: string) => <span key={name} className="tag">{name}</span>)}
+                </div>
+                <div className="inspector-actions">
+                  <button className="primary" type="button" onClick={() => openHttp(picked)}>打开链接</button>
+                  <button className="ghost" type="button" onClick={() => setDialog({ type: 'bookmark', bookmark: picked })}>编辑</button>
+                  <button className="ghost" type="button" onClick={() => run(() => api(`/api/bookmarks/${picked.id}`, { method: 'PATCH', body: { browserSync: picked.browserSync === false } }))}>{picked.browserSync === false ? '同步到浏览器' : '仅保留在网页'}</button>
+                  <button className="ghost" type="button" onClick={() => run(() => api(`/api/bookmarks/${picked.id}/archive`, { method: 'POST' }))}>抓取存档</button>
+                  <button className="danger" type="button" onClick={() => remove(picked)}>删除</button>
+                </div>
+              </>
+            ) : (
+              <div className="empty-stage">
+                <strong>选择一条书签</strong>
+                <p>详情、同步方式和存档会显示在这里。</p>
+              </div>
+            )}
+          </aside>
         </div>
       </div>
       {dialog && (
