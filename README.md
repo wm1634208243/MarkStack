@@ -16,33 +16,63 @@ Markdown 会先转义再渲染，不执行原始 HTML。响应带有限制性的
 
 如果自行设置 `MARKSTACK_PASSWORD`，那是你提供的启动密码，服务不会把它写进日志，但第一次登录仍然要求修改。
 
-## 用 Docker Compose 运行
+## 用已发布镜像安装
 
-需要 Docker Engine 和 Docker Compose v2。
+不需要克隆仓库，也不需要在本机构建。镜像发布在 GitHub Container Registry：
+
+`ghcr.io/wm1634208243/markstack`
+
+标签：`latest`、`v1`，以及每次发布的 `sha-` 短提交号。安装使用 `latest`。镜像包含网页构建结果，linux/amd64 和 linux/arm64 都可以拉取。
+
+一条命令（拉取镜像、创建数据卷、启动容器，并说明怎么看初次密码）：
 
 ```bash
-docker compose up -d --build
+curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
 ```
 
-打开 http://127.0.0.1:8787 。数据在命名卷 `markstack-data` 里，只映射到容器内的 `/data`，不会变成网页静态目录，也不会单独暴露端口。
+打开 http://127.0.0.1:8787 。数据在 Docker 卷 `markstack-data` 里，对应容器内的 `/data`。
 
-一键安装：
+```bash
+docker logs markstack
+```
+
+如果日志已经滚掉，并且还没有改过密码：
+
+```bash
+docker exec markstack cat /data/initial-password.txt
+```
+
+再次运行同一条安装命令会拉取新镜像并换掉容器，数据卷保留。停止：`docker stop markstack`。
+
+### Docker Compose
+
+把仓库里的 `docker-compose.yml` 放到一个目录后：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Compose 默认拉取 `ghcr.io/wm1634208243/markstack:latest`，不会在本机构建。数据卷名是 `markstack-data`（`docker volume ls` 里通常显示为 `markstack_markstack-data`，前缀随目录名变化）。
+
+```bash
+docker compose logs markstack
+docker compose exec markstack cat /data/initial-password.txt
+```
+
+如果已经克隆了仓库，也可以：
 
 ```bash
 chmod +x scripts/install.sh
 ./scripts/install.sh
 ```
 
-脚本会检查 `docker` 和 `docker compose`（或 `docker-compose`），构建并启动服务，然后告诉你如何查看初次密码：
+这个脚本同样是拉取已发布镜像，不是本地构建。
+
+只有在需要改源码后自己构建时，才加上本地构建文件：
 
 ```bash
-docker compose logs markstack
-```
-
-如果日志已经滚掉，并且还没有改过密码：
-
-```bash
-docker compose exec markstack cat /data/initial-password.txt
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 ## 开发
@@ -130,7 +160,7 @@ Chrome、Edge 和其他 Chromium 浏览器不允许普通网页直接安装扩�
 
 页面存档存在 SQLite 的书签字段里，不另存文件，所以 JSON 备份已经包含它们。
 
-整卷备份（包含数据库文件和尚未删除的初始密码文件）：
+整卷备份（包含数据库文件和尚未删除的初始密码文件）。Compose 的卷名通常是 `markstack_markstack-data`；一条命令安装使用的卷名是 `markstack-data`。以 `docker volume ls` 为准：
 
 ```bash
 docker compose stop

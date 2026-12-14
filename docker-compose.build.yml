@@ -1,0 +1,6 @@
+# 可选：在本机用源码构建，而不是拉取已发布的镜像。
+# docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  markstack:
+    pull_policy: build
+    build: .

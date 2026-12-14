@@ -19,8 +19,9 @@ else
   exit 1
 fi
 
-echo "正在构建并启动 MarkStack…"
-compose up -d --build
+echo "正在拉取并启动 MarkStack…"
+compose pull
+compose up -d
 
 echo
 echo "MarkStack 已启动： http://127.0.0.1:8787"

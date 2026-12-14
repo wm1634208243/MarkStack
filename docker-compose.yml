@@ -1,6 +1,7 @@
 services:
   markstack:
-    build: .
+    image: ghcr.io/wm1634208243/markstack:latest
+    pull_policy: always
     ports:
       - "8787:8787"
     environment:

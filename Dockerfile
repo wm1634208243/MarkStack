@@ -14,4 +14,4 @@ ENV PORT=8787
 ENV DATA_DIR=/data
 EXPOSE 8787
 
-CMD ["node", "--disable-warning=ExperimentalWarning", "server/src/index.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "server/src/index.ts"]
