@@ -19,19 +19,32 @@ case "${MARKSTACK_UPGRADE_HELPER:-1}" in
   *) ENABLE_HELPER=1 ;;
 esac
 
+if [[ -z "${HOME:-}" ]]; then
+  echo "需要 HOME，用来把数据目录挂到本机。"
+  exit 1
+fi
+STATE="${HOME}/.markstack"
+DATA_HOST="${MARKSTACK_DATA_DIR:-${HOME}/.markstack-data}"
+mkdir -p "${STATE}" "${DATA_HOST}"
+chmod 700 "${STATE}" "${DATA_HOST}" || true
+
 echo "正在拉取 ${IMAGE}"
 docker pull "${IMAGE}"
-docker volume create "${VOLUME}" >/dev/null
 
-APP_MOUNTS=(-v "${VOLUME}:/data")
+if docker ps --format '{{.Names}}' | grep -qx "${NAME}"; then
+  docker stop "${NAME}" >/dev/null
+fi
+if [[ -z "$(ls -A "${DATA_HOST}")" ]] && docker volume inspect "${VOLUME}" >/dev/null 2>&1; then
+  docker run --rm \
+    -v "${VOLUME}:/old:ro" \
+    -v "${DATA_HOST}:/data" \
+    --entrypoint sh \
+    "${IMAGE}" \
+    -c 'set -eu; if [ -n "$(ls -A /old 2>/dev/null || true)" ]; then cp -a /old/. /data/; chmod 700 /data; fi; if [ -f /data/initial-password.txt ]; then chmod 600 /data/initial-password.txt; fi'
+fi
+
+APP_MOUNTS=(-v "${DATA_HOST}:/data")
 if [[ "${ENABLE_HELPER}" == "1" ]]; then
-  if [[ -z "${HOME:-}" ]]; then
-    echo "启用网页升级需要 HOME，用来保存升级令牌。"
-    exit 1
-  fi
-  STATE="${HOME}/.markstack"
-  mkdir -p "${STATE}"
-  chmod 700 "${STATE}" || true
   if [[ -f "${STATE}/upgrade-helper.pid" ]]; then
     old_pid="$(cat "${STATE}/upgrade-helper.pid" 2>/dev/null || true)"
     if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
@@ -111,13 +124,14 @@ echo "这是单用户服务。第一次启动会生成随机初始密码，只�
 echo "查看方式："
 echo "  docker logs ${NAME}"
 echo "找到「初次密码：」那一行。如果日志已经滚掉，并且你还没有改过密码："
-echo "  docker exec ${NAME} cat /data/initial-password.txt"
+echo "  cat ${DATA_HOST}/initial-password.txt"
 echo "登录后请立刻在「设置」里修改密码。修改成功后，这个文件会被删除。"
 echo
-echo "数据卷： ${VOLUME}"
+echo "数据目录： ${DATA_HOST} （权限 700）"
+echo "原来的 Docker 卷 ${VOLUME} 如果存在，只在数据目录还是空的时候复制一次，卷本身不会删除。"
 echo "停止： docker stop ${NAME}"
 if [[ "${ENABLE_HELPER}" == "1" ]]; then
-  echo "更新： 重新运行这一条安装命令，或登录后打开「设置 → 升级」。数据卷会保留。"
+  echo "更新： 重新运行这一条安装命令，或登录后打开「设置 → 升级」。数据目录会保留。"
   echo "网页升级已启用。助手容器是 ${HELPER_NAME}，Docker 套接字没有挂进应用容器。"
   echo "令牌在 ${HOME}/.markstack/upgrade.token，权限 600，没有写入仓库。"
 else

@@ -69,7 +69,8 @@ def mounts_docker_socket(info: dict) -> bool:
 
 def is_helper(info: dict) -> bool:
     labels = (info.get("Config") or {}).get("Labels") or {}
-    return labels.get("markstack.role") == "upgrade-helper" or mounts_docker_socket(info)
+    # Any marked sidecar, including the one-shot data copy, is not the app.
+    return bool(labels.get("markstack.role")) or mounts_docker_socket(info)
 
 
 def official(name: str) -> bool:
@@ -470,6 +471,14 @@ def self_check() -> None:
     }
     if not is_helper(helper):
         raise SystemExit("helper label was ignored")
+    prepare = {
+        "Name": "/markstack-prepare-data",
+        "HostConfig": {"Privileged": False, "Binds": []},
+        "Config": {"Labels": {"markstack.role": "data-prepare"}, "Image": IMAGE, "Env": []},
+        "Mounts": [],
+    }
+    if not is_helper(prepare):
+        raise SystemExit("data prepare container was treated as the app")
     try:
         build_run_args(helper, IMAGE, image_env)
     except RuntimeError as error:

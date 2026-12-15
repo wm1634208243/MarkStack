@@ -119,13 +119,22 @@ test('upgrade helper does not delete volumes or mount the docker socket', async 
   assert.equal(installer.includes('docker volume rm'), false);
   assert.equal(installer.includes('volume rm'), false);
   assert.match(installer, /MARKSTACK_UPGRADE_HELPER:-1/);
+  assert.match(installer, /\.markstack-data/);
+  assert.match(installer, /cp -a/);
+  assert.equal(installer.includes('docker volume rm'), false);
   const appRun = installer.slice(installer.lastIndexOf('docker run -d'));
   assert.equal(appRun.includes('docker.sock'), false);
-  assert.match(appRun, /VOLUME/);
+  assert.match(appRun, /DATA_HOST/);
   const [appService, helperService] = compose.split(/^  upgrade-helper:/m);
   assert.equal(appService.includes('docker.sock'), false);
-  assert.match(appService, /markstack-data:\/data/);
+  assert.match(appService, /\$\{HOME\}\/\.markstack-data:\/data/);
+  assert.match(appService, /markstack-data:\/old:ro/);
+  assert.match(appService, /cp -a/);
+  assert.match(compose, /^volumes:\n  markstack-data:/m);
+  assert.equal(compose.includes('volume rm'), false);
+  assert.equal(compose.includes('MARKSTACK_PASSWORD'), false);
   assert.match(helperService, /\/var\/run\/docker\.sock/);
+  assert.equal(helperService.includes('.markstack-data'), false);
   assert.equal(helperService.includes('markstack-data:/data'), false);
   assert.match(helperService, /markstack\.role:\s*upgrade-helper/);
   assert.match(dockerfile, /python3/);
@@ -135,4 +144,38 @@ test('upgrade helper does not delete volumes or mount the docker socket', async 
   assert.equal(checked.status, 0, `${checked.stdout}\n${checked.stderr}`);
   assert.match(checked.stdout, /existing-directory ok/);
   assert.match(checked.stdout, /self-check ok/);
+});
+
+test('host data directory copies an existing volume only when it is empty', () => {
+  const result = spawnSync('bash', ['-c', `
+    set -euo pipefail
+    src=$(mktemp -d)
+    dst=$(mktemp -d)
+    printf 'username=admin\\npassword=secret\\n' > "$src/initial-password.txt"
+    printf 'db' > "$src/library.sqlite"
+    chmod 600 "$src/initial-password.txt"
+    copy() {
+      local old="$1" data="$2"
+      chmod 700 "$data"
+      if [ -z "$(ls -A "$data")" ] && [ -n "$(ls -A "$old" 2>/dev/null || true)" ]; then
+        cp -a "$old"/. "$data"/
+        chmod 700 "$data"
+      fi
+      if [ -f "$data/initial-password.txt" ]; then
+        chmod 600 "$data/initial-password.txt"
+      fi
+    }
+    copy "$src" "$dst"
+    test "$(cat "$dst/initial-password.txt")" = "$(printf 'username=admin\\npassword=secret\\n')"
+    test "$(stat -c %a "$dst/initial-password.txt")" = 600
+    test "$(stat -c %a "$dst")" = 700
+    test -f "$src/library.sqlite"
+    printf extra > "$src/extra.txt"
+    copy "$src" "$dst"
+    test ! -f "$dst/extra.txt"
+    test -f "$src/extra.txt"
+    test -f "$src/initial-password.txt"
+    rm -rf "$src" "$dst"
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });

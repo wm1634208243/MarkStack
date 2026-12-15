@@ -1,4 +1,27 @@
 services:
+  prepare-data:
+    image: ghcr.io/wm1634208243/markstack:latest
+    pull_policy: always
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        chmod 700 /data
+        if [ -z "$$(ls -A /data)" ] && [ -n "$$(ls -A /old 2>/dev/null || true)" ]; then
+          cp -a /old/. /data/
+          chmod 700 /data
+        fi
+        if [ -f /data/initial-password.txt ]; then
+          chmod 600 /data/initial-password.txt
+        fi
+    labels:
+      markstack.role: data-prepare
+    volumes:
+      - markstack-data:/old:ro
+      - ${HOME}/.markstack-data:/data
+
   markstack:
     image: ghcr.io/wm1634208243/markstack:latest
     pull_policy: always
@@ -9,9 +32,12 @@ services:
       DATA_DIR: /data
       MARKSTACK_USERNAME: admin
     volumes:
-      - markstack-data:/data
+      - ${HOME}/.markstack-data:/data
       - ${HOME}/.markstack:/run/markstack
     restart: unless-stopped
+    depends_on:
+      prepare-data:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [
