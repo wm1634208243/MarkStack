@@ -214,6 +214,12 @@ def recreate() -> None:
     docker("rm", old, check=False)
 
 
+def ensure_private_dir(directory: str) -> None:
+    # Compose bind-mounts this directory before the process starts, so it already exists.
+    os.makedirs(directory, 0o700, exist_ok=True)
+    os.chmod(directory, 0o700)
+
+
 def load_token() -> str:
     global TOKEN
     if len(TOKEN) >= 16:
@@ -224,8 +230,7 @@ def load_token() -> str:
         os.chmod(TOKEN_FILE, stat.S_IRUSR | stat.S_IWUSR)
     else:
         directory = os.path.dirname(TOKEN_FILE) or "."
-        os.makedirs(directory, 0o700)
-        os.chmod(directory, 0o700)
+        ensure_private_dir(directory)
         TOKEN = secrets.token_hex(32)
         descriptor = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
@@ -243,8 +248,7 @@ def serve() -> None:
 
     token = load_token()
     directory = os.path.dirname(SOCKET_PATH) or "."
-    os.makedirs(directory, 0o700)
-    os.chmod(directory, 0o700)
+    ensure_private_dir(directory)
     if os.path.exists(SOCKET_PATH):
         os.remove(SOCKET_PATH)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -278,6 +282,96 @@ def serve() -> None:
             conn.sendall(b"denied\n")
         finally:
             conn.close()
+
+
+def ping_helper(socket_path: str) -> None:
+    import time
+
+    last_error = ""
+    for _ in range(20):
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.settimeout(1)
+        try:
+            client.connect(socket_path)
+            client.sendall(b"PING\n")
+            if b"ok" not in client.recv(16):
+                raise SystemExit("helper did not answer ping")
+            return
+        except (ConnectionRefusedError, FileNotFoundError, ConnectionResetError) as error:
+            last_error = str(error)
+            time.sleep(0.05)
+        finally:
+            client.close()
+    raise SystemExit(f"helper did not answer ping: {last_error}")
+
+
+def stop_helper(proc: subprocess.Popen[str]) -> None:
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait(timeout=5)
+
+
+def start_helper(directory: str) -> subprocess.Popen[str]:
+    import time
+
+    socket_path = os.path.join(directory, "upgrade.sock")
+    token_file = os.path.join(directory, "upgrade.token")
+    env = os.environ.copy()
+    env["MARKSTACK_UPGRADE_SOCKET"] = socket_path
+    env["MARKSTACK_UPGRADE_TOKEN_FILE"] = token_file
+    env.pop("MARKSTACK_UPGRADE_TOKEN", None)
+    proc = subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__)],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        for _ in range(50):
+            if proc.poll() is not None:
+                error = proc.stderr.read() if proc.stderr else ""
+                raise SystemExit(f"helper exited {proc.returncode} before listening: {error}")
+            if os.path.exists(socket_path):
+                ping_helper(socket_path)
+                if not os.path.isfile(token_file):
+                    raise SystemExit("token file was not created")
+                mode = stat.S_IMODE(os.stat(token_file).st_mode)
+                if mode != 0o600:
+                    raise SystemExit(f"token mode is {oct(mode)}")
+                return proc
+            time.sleep(0.05)
+        raise SystemExit("helper did not listen in an existing directory")
+    except BaseException:
+        stop_helper(proc)
+        raise
+
+
+def check_existing_directory() -> None:
+    import shutil
+    import tempfile
+
+    parent = tempfile.mkdtemp(prefix="markstack-helper-")
+    os.chmod(parent, 0o755)
+    processes = []
+    try:
+        processes.append(start_helper(parent))
+        processes[-1].kill()
+        processes[-1].wait(timeout=5)
+        stale = os.path.join(parent, "upgrade.sock")
+        if os.path.exists(stale):
+            os.remove(stale)
+        stale_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale_socket.bind(stale)
+        stale_socket.close()
+        processes.append(start_helper(parent))
+    finally:
+        for proc in processes:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+        shutil.rmtree(parent, ignore_errors=True)
+    print("existing-directory ok")
 
 
 def self_check() -> None:
@@ -383,6 +477,7 @@ def self_check() -> None:
             raise SystemExit(f"unexpected helper error: {error}")
     else:
         raise SystemExit("helper container was accepted")
+    check_existing_directory()
     print("self-check ok")
 
 

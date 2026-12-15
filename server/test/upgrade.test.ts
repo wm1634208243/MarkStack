@@ -133,5 +133,6 @@ test('upgrade helper does not delete volumes or mount the docker socket', async 
   assert.match(dockerfile, /docker-\$\{DOCKER_CLI_VERSION\}\.tgz/);
   const checked = spawnSync('python3', ['scripts/upgrade-helper.py', '--self-check'], { encoding: 'utf8' });
   assert.equal(checked.status, 0, `${checked.stdout}\n${checked.stderr}`);
+  assert.match(checked.stdout, /existing-directory ok/);
   assert.match(checked.stdout, /self-check ok/);
 });
