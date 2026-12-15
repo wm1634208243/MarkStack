@@ -90,7 +90,7 @@ export function Settings({
         {upgrade?.updateAvailable && <p className="hint">发现新版本。升级不会删除数据卷。</p>}
         {upgrade && !upgrade.updateAvailable && !upgrade.checkError && upgrade.revision && <p className="hint">当前已是已发布的版本。</p>}
         {upgrade?.checkError && <p className="hint">暂时无法比较版本：{upgrade.checkError}</p>}
-        <p className="hint">{upgrade?.helper ? '本机升级助手已连接，可以从这一页开始升级。' : '默认安装不会从网页替换正在运行的容器。助手未启用时，在服务器上执行下面的命令。'}</p>
+        <p className="hint">{upgrade?.helper ? '升级助手已连接。开始升级会拉取已发布镜像并重建容器，数据卷会保留。' : '升级助手没有连上，所以这里还不能开始升级。重新运行安装命令或 docker compose up -d 后即可。在此之前可以在服务器上执行：'}</p>
         <pre className="upgrade-cmd">{(upgrade?.commands || [
           'curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash',
           'docker compose pull && docker compose up -d',

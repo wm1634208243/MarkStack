@@ -19,6 +19,11 @@ else
   exit 1
 fi
 
+if [[ -n "${HOME:-}" ]]; then
+  mkdir -p "${HOME}/.markstack"
+  chmod 700 "${HOME}/.markstack" || true
+fi
+
 echo "正在拉取并启动 MarkStack…"
 compose pull
 compose up -d
@@ -34,4 +39,5 @@ echo "  docker compose exec markstack cat /data/initial-password.txt"
 echo "登录后请立刻在「设置」里修改密码。修改成功后，这个文件会被删除。"
 echo
 echo "停止： docker compose stop"
+echo "登录并修改初始密码后，打开「设置 → 升级」可以拉取已发布镜像并重建容器。数据卷会保留。"
 echo "备份数据卷见 README 的「备份与恢复」。"

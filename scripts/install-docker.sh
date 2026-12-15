@@ -1,61 +1,93 @@
 #!/usr/bin/env bash
 # 拉取已发布的 MarkStack 镜像并启动。不在本机构建，也不写入默认密码。
+# 默认同时启动升级助手。应用容器不挂载 Docker 套接字，数据卷不会删除。
 set -euo pipefail
 
 IMAGE="${MARKSTACK_IMAGE:-ghcr.io/wm1634208243/markstack:latest}"
 NAME="${MARKSTACK_NAME:-markstack}"
 PORT="${MARKSTACK_PORT:-8787}"
 VOLUME="${MARKSTACK_VOLUME:-markstack-data}"
+HELPER_NAME="${NAME}-upgrade-helper"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "未找到 Docker。请先安装 Docker Engine：https://docs.docker.com/engine/install/"
   exit 1
 fi
 
+case "${MARKSTACK_UPGRADE_HELPER:-1}" in
+  0|false|no|off) ENABLE_HELPER=0 ;;
+  *) ENABLE_HELPER=1 ;;
+esac
+
 echo "正在拉取 ${IMAGE}"
 docker pull "${IMAGE}"
 docker volume create "${VOLUME}" >/dev/null
 
-HELPER_ARGS=()
-if [[ "${MARKSTACK_UPGRADE_HELPER:-}" == "1" ]]; then
-  if ! command -v python3 >/dev/null 2>&1; then
-    echo "启用网页升级需要 python3。"
+APP_MOUNTS=(-v "${VOLUME}:/data")
+if [[ "${ENABLE_HELPER}" == "1" ]]; then
+  if [[ -z "${HOME:-}" ]]; then
+    echo "启用网页升级需要 HOME，用来保存升级令牌。"
     exit 1
   fi
   STATE="${HOME}/.markstack"
   mkdir -p "${STATE}"
-  chmod 700 "${STATE}"
-  TOKEN_FILE="${STATE}/upgrade.token"
-  if [[ ! -s "${TOKEN_FILE}" ]]; then
-    python3 -c 'import secrets; print(secrets.token_hex(32), end="")' > "${TOKEN_FILE}"
-  fi
-  chmod 600 "${TOKEN_FILE}"
-  TOKEN="$(cat "${TOKEN_FILE}")"
-  SOCK="${STATE}/upgrade.sock"
-  HELPER_URL="${MARKSTACK_HELPER_URL:-https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/upgrade-helper.py}"
-  if [[ -f "$(dirname "$0")/upgrade-helper.py" ]]; then
-    cp "$(dirname "$0")/upgrade-helper.py" "${STATE}/upgrade-helper.py"
-  else
-    curl -fsSL "${HELPER_URL}" -o "${STATE}/upgrade-helper.py"
-  fi
-  if [[ -f "${STATE}/upgrade-helper.pid" ]] && kill -0 "$(cat "${STATE}/upgrade-helper.pid")" 2>/dev/null; then
-    :
-  else
-    rm -f "${SOCK}"
-    MARKSTACK_UPGRADE_TOKEN="${TOKEN}" MARKSTACK_UPGRADE_SOCKET="${SOCK}" MARKSTACK_IMAGE="${IMAGE}" MARKSTACK_NAME="${NAME}" \
-      python3 "${STATE}/upgrade-helper.py" >> "${STATE}/upgrade-helper.log" 2>&1 &
-    echo $! > "${STATE}/upgrade-helper.pid"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      [[ -S "${SOCK}" ]] && break
+  chmod 700 "${STATE}" || true
+  if [[ -f "${STATE}/upgrade-helper.pid" ]]; then
+    old_pid="$(cat "${STATE}/upgrade-helper.pid" 2>/dev/null || true)"
+    if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
+      kill "${old_pid}" 2>/dev/null || true
       sleep 0.2
-    done
+    fi
+    rm -f "${STATE}/upgrade-helper.pid"
   fi
-  if [[ ! -S "${SOCK}" ]]; then
-    echo "升级助手没有开始监听。日志：${STATE}/upgrade-helper.log"
+  if ! docker run --rm --entrypoint python3 "${IMAGE}" -c 'import pathlib,sys; sys.exit(0 if pathlib.Path("/app/scripts/upgrade-helper.py").is_file() else 1)'; then
+    echo "当前镜像还没有网页升级助手。请等 ghcr.io/wm1634208243/markstack:latest 发布完成后再安装。"
     exit 1
   fi
-  HELPER_ARGS=(-e "MARKSTACK_UPGRADE_TOKEN=${TOKEN}" -v "${SOCK}:/run/markstack/upgrade.sock")
-  echo "网页升级助手已启用。令牌只在 ${TOKEN_FILE}，没有写入仓库。"
+  DOCKER_SOCK="${MARKSTACK_DOCKER_SOCK:-}"
+  if [[ -z "${DOCKER_SOCK}" && "${DOCKER_HOST:-}" == unix://* ]]; then
+    DOCKER_SOCK="${DOCKER_HOST#unix://}"
+  fi
+  if [[ -z "${DOCKER_SOCK}" || ! -S "${DOCKER_SOCK}" ]]; then
+    if [[ -S /var/run/docker.sock ]]; then
+      DOCKER_SOCK=/var/run/docker.sock
+    elif [[ -S /run/docker.sock ]]; then
+      DOCKER_SOCK=/run/docker.sock
+    else
+      echo "找不到 Docker 套接字，无法启动网页升级助手。"
+      exit 1
+    fi
+  fi
+  docker rm -f "${HELPER_NAME}" >/dev/null 2>&1 || true
+  rm -f "${STATE}/upgrade.sock"
+  docker run -d \
+    --name "${HELPER_NAME}" \
+    --restart unless-stopped \
+    --label markstack.role=upgrade-helper \
+    -v "${DOCKER_SOCK}:/var/run/docker.sock" \
+    -v "${STATE}:/run/markstack" \
+    -e MARKSTACK_UPGRADE_SOCKET=/run/markstack/upgrade.sock \
+    -e MARKSTACK_UPGRADE_TOKEN_FILE=/run/markstack/upgrade.token \
+    -e MARKSTACK_IMAGE="${IMAGE}" \
+    -e MARKSTACK_NAME="${NAME}" \
+    --entrypoint python3 \
+    "${IMAGE}" /app/scripts/upgrade-helper.py >/dev/null
+  ready=0
+  for _ in $(seq 1 50); do
+    if [[ -S "${STATE}/upgrade.sock" ]]; then
+      ready=1
+      break
+    fi
+    sleep 0.2
+  done
+  if [[ "${ready}" != "1" ]]; then
+    echo "升级助手没有开始监听。日志："
+    docker logs "${HELPER_NAME}" || true
+    exit 1
+  fi
+  APP_MOUNTS+=(-v "${STATE}:/run/markstack")
+else
+  docker rm -f "${HELPER_NAME}" >/dev/null 2>&1 || true
 fi
 
 if docker ps -a --format '{{.Names}}' | grep -qx "${NAME}"; then
@@ -69,8 +101,7 @@ docker run -d \
   -e PORT=8787 \
   -e DATA_DIR=/data \
   -e MARKSTACK_USERNAME=admin \
-  "${HELPER_ARGS[@]}" \
-  -v "${VOLUME}:/data" \
+  "${APP_MOUNTS[@]}" \
   "${IMAGE}" >/dev/null
 
 echo
@@ -85,5 +116,10 @@ echo "登录后请立刻在「设置」里修改密码。修改成功后，这�
 echo
 echo "数据卷： ${VOLUME}"
 echo "停止： docker stop ${NAME}"
-echo "更新： 重新运行这一条安装命令，或在网页「设置」里查看升级。数据卷会保留。"
-echo "让网页里的按钮直接升级（可选，默认关闭）： MARKSTACK_UPGRADE_HELPER=1 再运行安装命令。"
+if [[ "${ENABLE_HELPER}" == "1" ]]; then
+  echo "更新： 重新运行这一条安装命令，或登录后打开「设置 → 升级」。数据卷会保留。"
+  echo "网页升级已启用。助手容器是 ${HELPER_NAME}，Docker 套接字没有挂进应用容器。"
+  echo "令牌在 ${HOME}/.markstack/upgrade.token，权限 600，没有写入仓库。"
+else
+  echo "更新： 重新运行这一条安装命令。数据卷会保留。网页升级助手这次没有启动。"
+fi

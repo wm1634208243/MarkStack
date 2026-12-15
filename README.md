@@ -24,7 +24,7 @@ Markdown 会先转义再渲染，不执行原始 HTML。响应带有限制性的
 
 标签：`latest`、`v1`，以及每次发布的 `sha-` 短提交号。安装使用 `latest`。镜像包含网页构建结果，linux/amd64 和 linux/arm64 都可以拉取。
 
-一条命令（拉取镜像、创建数据卷、启动容器，并说明怎么看初次密码）：
+一条命令（拉取镜像、创建数据卷、启动应用和升级助手，并说明怎么看初次密码）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
@@ -42,7 +42,7 @@ docker logs markstack
 docker exec markstack cat /data/initial-password.txt
 ```
 
-再次运行同一条安装命令会拉取新镜像并换掉容器，数据卷保留。停止：`docker stop markstack`。
+再次运行同一条安装命令会拉取新镜像、接上升级助手并换掉容器，数据卷保留。停止：`docker stop markstack`。
 
 ### Docker Compose
 
@@ -53,7 +53,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose 默认拉取 `ghcr.io/wm1634208243/markstack:latest`，不会在本机构建。数据卷名是 `markstack-data`（`docker volume ls` 里通常显示为 `markstack_markstack-data`，前缀随目录名变化）。
+Compose 默认拉取 `ghcr.io/wm1634208243/markstack:latest`，不会在本机构建，并且会同时启动升级助手。数据卷名是 `markstack-data`（`docker volume ls` 里通常显示为 `markstack_markstack-data`，前缀随目录名变化）。已经在跑的 Compose 再执行一次 `docker compose up -d` 会接上助手，不会删除这个数据卷。
 
 ```bash
 docker compose logs markstack
@@ -71,41 +71,36 @@ chmod +x scripts/install.sh
 
 ## 网页升级
 
-登录后的「设置」里有「升级」。它显示当前镜像版本、GitHub 上 `latest` 的版本，以及两条升级命令。默认安装**不能**从网页自己替换容器：容器里的进程换不了自己的镜像，而且应用容器不会挂载 Docker 套接字。
+登录并修改初始密码之后，打开「设置 → 升级」。默认的一条命令安装和默认的 Docker Compose 都会连上升级助手，页面上有「开始升级」。它显示当前镜像版本和 GitHub 上 `latest` 的版本。
 
-要让「开始升级」真正生效，安装时额外打开助手。助手跑在宿主机上，只接受本机套接字里的一条升级请求，只拉取 `ghcr.io/wm1634208243/markstack:latest`，按原容器的端口、环境变量和挂载重建，不删除数据卷：
+开始升级会拉取 `ghcr.io/wm1634208243/markstack:latest`，按当前容器的端口、环境变量和挂载重建。数据卷保留。应用容器里的进程换不了自己的镜像，所以助手是旁边单独的容器：Docker 套接字只挂在助手上，不挂进应用容器。助手只接受本机套接字里的这一条升级请求，不会删除数据卷，也不会换成别的镜像。
 
-```bash
-MARKSTACK_UPGRADE_HELPER=1 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
-```
+令牌由助手生成，写在 `~/.markstack/upgrade.token`，权限 600，不会进仓库。没有登录的请求和扩展登录令牌都不能调用升级接口。
 
-令牌写在 `~/.markstack/upgrade.token`，权限 600，不会进仓库。扩展登录令牌不能调用升级接口。
-
-已经用 Compose 运行时，先在宿主机启动助手，再叠加上面的升级文件：
-
-```bash
-mkdir -p ~/.markstack && chmod 700 ~/.markstack
-python3 -c 'import secrets,pathlib; p=pathlib.Path.home()/".markstack"/"upgrade.token"; p.write_text(secrets.token_hex(32)); p.chmod(0o600)'
-export MARKSTACK_UPGRADE_TOKEN="$(cat ~/.markstack/upgrade.token)"
-export MARKSTACK_UPGRADE_SOCKET="$HOME/.markstack/upgrade.sock"
-MARKSTACK_UPGRADE_TOKEN="$MARKSTACK_UPGRADE_TOKEN" MARKSTACK_UPGRADE_SOCKET="$MARKSTACK_UPGRADE_SOCKET" \
-  python3 scripts/upgrade-helper.py
-```
-
-另开一个终端：
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.upgrade.yml up -d
-```
-
-不需要网页按钮时，继续用原来的命令即可，数据卷都保留：
+一条命令：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
-docker compose pull && docker compose up -d
 ```
 
-只有在需要改源码后自己构建时，才加上本地构建文件：
+Compose：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+不需要额外开关。已经装好的实例，重新运行上面的安装命令或 Compose 就会接上助手，数据卷还在。如果 Docker 套接字不在 `/var/run/docker.sock`（例如 rootless），先设置 `MARKSTACK_DOCKER_SOCK` 再启动 Compose。一条命令安装会先找 `DOCKER_HOST`，再找 `/var/run/docker.sock` 和 `/run/docker.sock`。
+
+不想从网页升级时，一条命令安装可以关掉助手：
+
+```bash
+MARKSTACK_UPGRADE_HELPER=0 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
+```
+
+助手没连上时，设置页仍会给出这两条命令，需要在服务器上执行。
+
+只有在需要改源码后自己构建时，才加上本地构建文件。本地构建也会启动升级助手，同样不会把 Docker 套接字挂进应用容器：
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 
 export const IMAGE = 'ghcr.io/wm1634208243/markstack:latest';
@@ -137,8 +137,19 @@ export async function upgradeStatus() {
   };
 }
 
+export function helperToken() {
+  const fromEnv = String(process.env.MARKSTACK_UPGRADE_TOKEN || '').trim();
+  if (fromEnv) return fromEnv;
+  const file = process.env.MARKSTACK_UPGRADE_TOKEN_FILE || '/run/markstack/upgrade.token';
+  try {
+    return readFileSync(file, 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
 export function requestUpgrade() {
-  const token = String(process.env.MARKSTACK_UPGRADE_TOKEN || '');
+  const token = helperToken();
   if (!token || !existsSync(SOCKET)) {
     return Promise.reject(Object.assign(new Error('升级助手没有启用'), { status: 409 }));
   }

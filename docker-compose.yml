@@ -10,6 +10,7 @@ services:
       MARKSTACK_USERNAME: admin
     volumes:
       - markstack-data:/data
+      - ${HOME}/.markstack:/run/markstack
     restart: unless-stopped
     healthcheck:
       test:
@@ -22,6 +23,23 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
+
+  upgrade-helper:
+    image: ghcr.io/wm1634208243/markstack:latest
+    pull_policy: always
+    restart: unless-stopped
+    entrypoint: ["python3", "/app/scripts/upgrade-helper.py"]
+    labels:
+      markstack.role: upgrade-helper
+    environment:
+      MARKSTACK_UPGRADE_SOCKET: /run/markstack/upgrade.sock
+      MARKSTACK_UPGRADE_TOKEN_FILE: /run/markstack/upgrade.token
+      MARKSTACK_IMAGE: ghcr.io/wm1634208243/markstack:latest
+      # 不按固定名字找容器，避免误重建另一套叫 markstack 的安装。
+      MARKSTACK_NAME: "-"
+    volumes:
+      - ${MARKSTACK_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${HOME}/.markstack:/run/markstack
 
 volumes:
   markstack-data:

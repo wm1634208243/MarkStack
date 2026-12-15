@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
-import { linuxAmd64Digest, manifestRevision, revisionFromConfig } from '../src/upgrade.ts';
+import { helperToken, linuxAmd64Digest, manifestRevision, revisionFromConfig } from '../src/upgrade.ts';
 
 test('upgrade status is web-only and does not leak a helper token', async () => {
   const previous = process.env.MARKSTACK_UPGRADE_TOKEN;
@@ -23,6 +24,8 @@ test('upgrade status is web-only and does not leak a helper token', async () => 
   try {
     const denied = await fetch(`${base}/api/system/upgrade`);
     assert.equal(denied.status, 401);
+    const deniedPost = await fetch(`${base}/api/system/upgrade`, { method: 'POST' });
+    assert.equal(deniedPost.status, 401);
 
     const extensionLogin = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
@@ -39,6 +42,11 @@ test('upgrade status is web-only and does not leak a helper token', async () => 
       headers: { Authorization: `Bearer ${extensionSession.token}` },
     });
     assert.equal(extensionStatus.status, 403);
+    const extensionPost = await fetch(`${base}/api/system/upgrade`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${extensionSession.token}` },
+    });
+    assert.equal(extensionPost.status, 403);
 
     const webLogin = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
@@ -54,6 +62,27 @@ test('upgrade status is web-only and does not leak a helper token', async () => 
     assert.equal(JSON.stringify(body).includes('super-secret-upgrade-token'), false);
     const started = await fetch(`${base}/api/system/upgrade`, { method: 'POST', headers: { cookie } });
     assert.equal(started.status, 409);
+
+    const tokenDir = await mkdtemp(path.join(tmpdir(), 'markstack-upgrade-token-'));
+    const tokenFile = path.join(tokenDir, 'upgrade.token');
+    await writeFile(tokenFile, 'file-only-upgrade-token\n');
+    const previousFile = process.env.MARKSTACK_UPGRADE_TOKEN_FILE;
+    delete process.env.MARKSTACK_UPGRADE_TOKEN;
+    process.env.MARKSTACK_UPGRADE_TOKEN_FILE = tokenFile;
+    try {
+      assert.equal(helperToken(), 'file-only-upgrade-token');
+      const fileStatus = await fetch(`${base}/api/system/upgrade`, { headers: { cookie } });
+      const fileBody = await fileStatus.json() as { helper: boolean };
+      assert.equal(fileStatus.status, 200);
+      assert.equal(fileBody.helper, false);
+      assert.equal(JSON.stringify(fileBody).includes('file-only-upgrade-token'), false);
+      const fileStarted = await fetch(`${base}/api/system/upgrade`, { method: 'POST', headers: { cookie } });
+      assert.equal(fileStarted.status, 409);
+    } finally {
+      if (previousFile === undefined) delete process.env.MARKSTACK_UPGRADE_TOKEN_FILE;
+      else process.env.MARKSTACK_UPGRADE_TOKEN_FILE = previousFile;
+      await rm(tokenDir, { recursive: true, force: true });
+    }
   } finally {
     if (previous === undefined) delete process.env.MARKSTACK_UPGRADE_TOKEN;
     else process.env.MARKSTACK_UPGRADE_TOKEN = previous;
@@ -77,8 +106,32 @@ test('published image revision is read from the image label', () => {
 
 test('upgrade helper does not delete volumes or mount the docker socket', async () => {
   const source = await readFile(path.resolve('scripts/upgrade-helper.py'), 'utf8');
-  assert.equal(source.includes('volume rm'), false);
-  assert.equal(source.includes('docker.sock'), true);
+  const installer = await readFile(path.resolve('scripts/install-docker.sh'), 'utf8');
+  const compose = await readFile(path.resolve('docker-compose.yml'), 'utf8');
+  const dockerfile = await readFile(path.resolve('Dockerfile'), 'utf8');
+  const operational = source.split('def self_check')[0];
+  assert.equal(operational.includes('volume rm'), false);
+  assert.equal(operational.includes('docker volume rm'), false);
+  assert.equal(operational.includes('docker.sock'), true);
   assert.equal(source.includes('拒绝把 Docker 套接字挂进应用容器'), true);
-  assert.equal(source.includes('rm -v'), false);
+  assert.equal(operational.includes('rm -v'), false);
+  assert.equal(source.includes('markstack.role'), true);
+  assert.equal(installer.includes('docker volume rm'), false);
+  assert.equal(installer.includes('volume rm'), false);
+  assert.match(installer, /MARKSTACK_UPGRADE_HELPER:-1/);
+  const appRun = installer.slice(installer.lastIndexOf('docker run -d'));
+  assert.equal(appRun.includes('docker.sock'), false);
+  assert.match(appRun, /VOLUME/);
+  const [appService, helperService] = compose.split(/^  upgrade-helper:/m);
+  assert.equal(appService.includes('docker.sock'), false);
+  assert.match(appService, /markstack-data:\/data/);
+  assert.match(helperService, /\/var\/run\/docker\.sock/);
+  assert.equal(helperService.includes('markstack-data:/data'), false);
+  assert.match(helperService, /markstack\.role:\s*upgrade-helper/);
+  assert.match(dockerfile, /python3/);
+  assert.match(dockerfile, /DOCKER_CLI_VERSION=27\.5\.1/);
+  assert.match(dockerfile, /docker-\$\{DOCKER_CLI_VERSION\}\.tgz/);
+  const checked = spawnSync('python3', ['scripts/upgrade-helper.py', '--self-check'], { encoding: 'utf8' });
+  assert.equal(checked.status, 0, `${checked.stdout}\n${checked.stderr}`);
+  assert.match(checked.stdout, /self-check ok/);
 });
