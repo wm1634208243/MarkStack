@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createServer } from 'node:http';
 import { zipExtensionDirectory } from './extensionZip.ts';
+import { requestUpgrade, upgradeStatus } from './upgrade.ts';
 import {
   changePassword,
   ensureDefaultUser,
@@ -11,6 +12,7 @@ import {
   login,
   logout,
   requestToken,
+  sessionKindFromToken,
   revokeExtensionSessions,
   revokeSession,
   userFromToken,
@@ -129,6 +131,16 @@ export function createApp(options: any = {}) {
     const row = failures.get(ip);
     if (!row || row.resetAt <= now) failures.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
     else row.count += 1;
+  }
+
+  function requireWeb(req: any, res: any, next: any) {
+    requireAuth(req, res, (error: any) => {
+      if (error) return next(error);
+      if (sessionKindFromToken(db, req.sessionToken) !== 'web') {
+        return next(new HttpError(403, '只有网页登录可以检查或开始升级', 'web_session_required'));
+      }
+      next();
+    });
   }
 
   function requireAuth(req: any, _res: any, next: any) {
@@ -281,6 +293,16 @@ export function createApp(options: any = {}) {
     res.send(exportNotesMarkdown(db));
   }));
   app.post('/api/import/backup', requireAuth, send((req: any) => restoreBackup(db, req.body || {}, req.user.id)));
+
+  app.get('/api/system/upgrade', requireWeb, send(async () => upgradeStatus()));
+  app.post('/api/system/upgrade', requireWeb, send(async () => {
+    try {
+      await requestUpgrade();
+    } catch (error: any) {
+      throw new HttpError(error.status || 502, error.message || '无法开始升级');
+    }
+    return { ok: true, message: '升级已开始。服务会短暂中断，数据卷会保留，请稍后刷新页面。' };
+  }));
 
   app.get('/api/extension/package', requireAuth, (_req: any, res: any, next: any) => {
     try {

@@ -79,6 +79,14 @@ export function userFromToken(db: any, token: any) {
   return row ? publicUser(row) : null;
 }
 
+export function sessionKindFromToken(db: any, token: any) {
+  if (!token) return null;
+  const row = db.prepare(`
+    SELECT kind FROM sessions WHERE token_hash = ? AND expires_at > ?
+  `).get(sha256(token), Date.now());
+  return row?.kind === 'extension' ? 'extension' : row ? 'web' : null;
+}
+
 export function changePassword(db: any, userId: any, currentPassword: any, newPassword: any, keepToken = '') {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user || !verifyPassword(String(currentPassword || ''), user.password_hash)) {

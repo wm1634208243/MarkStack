@@ -69,6 +69,42 @@ chmod +x scripts/install.sh
 
 这个脚本同样是拉取已发布镜像，不是本地构建。
 
+## 网页升级
+
+登录后的「设置」里有「升级」。它显示当前镜像版本、GitHub 上 `latest` 的版本，以及两条升级命令。默认安装**不能**从网页自己替换容器：容器里的进程换不了自己的镜像，而且应用容器不会挂载 Docker 套接字。
+
+要让「开始升级」真正生效，安装时额外打开助手。助手跑在宿主机上，只接受本机套接字里的一条升级请求，只拉取 `ghcr.io/wm1634208243/markstack:latest`，按原容器的端口、环境变量和挂载重建，不删除数据卷：
+
+```bash
+MARKSTACK_UPGRADE_HELPER=1 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
+```
+
+令牌写在 `~/.markstack/upgrade.token`，权限 600，不会进仓库。扩展登录令牌不能调用升级接口。
+
+已经用 Compose 运行时，先在宿主机启动助手，再叠加上面的升级文件：
+
+```bash
+mkdir -p ~/.markstack && chmod 700 ~/.markstack
+python3 -c 'import secrets,pathlib; p=pathlib.Path.home()/".markstack"/"upgrade.token"; p.write_text(secrets.token_hex(32)); p.chmod(0o600)'
+export MARKSTACK_UPGRADE_TOKEN="$(cat ~/.markstack/upgrade.token)"
+export MARKSTACK_UPGRADE_SOCKET="$HOME/.markstack/upgrade.sock"
+MARKSTACK_UPGRADE_TOKEN="$MARKSTACK_UPGRADE_TOKEN" MARKSTACK_UPGRADE_SOCKET="$MARKSTACK_UPGRADE_SOCKET" \
+  python3 scripts/upgrade-helper.py
+```
+
+另开一个终端：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.upgrade.yml up -d
+```
+
+不需要网页按钮时，继续用原来的命令即可，数据卷都保留：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
+docker compose pull && docker compose up -d
+```
+
 只有在需要改源码后自己构建时，才加上本地构建文件：
 
 ```bash

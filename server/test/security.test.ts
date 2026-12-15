@@ -62,6 +62,7 @@ test('unauthenticated data routes return 401 and no library body', async () => {
       '/api/folders', '/api/bookmarks', '/api/notes', '/api/tags', '/api/lists',
       '/api/search?q=secret', '/api/sync/snapshot', '/api/trash', '/api/export/backup',
       '/api/export/notes.md', '/api/themes', '/api/maintenance/duplicates',
+      '/api/system/upgrade',
     ];
     for (const pathName of paths) {
       const response = await fetch(`${app.base}${pathName}`);

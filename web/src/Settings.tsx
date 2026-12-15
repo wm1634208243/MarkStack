@@ -35,10 +35,18 @@ export function Settings({
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<ThemeTokens>(EMPTY);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [upgrade, setUpgrade] = useState<any>(null);
+  const [upgradeMessage, setUpgradeMessage] = useState('');
+  const [upgradeError, setUpgradeError] = useState('');
+  const [upgrading, setUpgrading] = useState(false);
 
   useEffect(() => {
     api<Session[]>('/api/auth/sessions').then(setSessions).catch(() => undefined);
   }, [message]);
+
+  useEffect(() => {
+    api('/api/system/upgrade').then(setUpgrade).catch((err: any) => setUpgradeError(err.message));
+  }, []);
 
   const preview = resolveTheme(draft.id || 'custom-preview', [draft], false);
 
@@ -75,6 +83,35 @@ export function Settings({
           <button className="ghost" type="button" onClick={onLogout}>退出登录</button>
         </div>
       </form>
+
+      <section className="panel" data-testid="upgrade-settings">
+        <h3>升级</h3>
+        <p className="hint">当前版本：{upgrade?.version || '开发构建'}。{upgrade?.latestVersion ? `已发布版本：${upgrade.latestVersion}。` : '正在查看已发布镜像。'}</p>
+        {upgrade?.updateAvailable && <p className="hint">发现新版本。升级不会删除数据卷。</p>}
+        {upgrade && !upgrade.updateAvailable && !upgrade.checkError && upgrade.revision && <p className="hint">当前已是已发布的版本。</p>}
+        {upgrade?.checkError && <p className="hint">暂时无法比较版本：{upgrade.checkError}</p>}
+        <p className="hint">{upgrade?.helper ? '本机升级助手已连接，可以从这一页开始升级。' : '默认安装不会从网页替换正在运行的容器。助手未启用时，在服务器上执行下面的命令。'}</p>
+        <pre className="upgrade-cmd">{(upgrade?.commands || [
+          'curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash',
+          'docker compose pull && docker compose up -d',
+        ]).join('\n')}</pre>
+        {upgradeError && <p className="error">{upgradeError}</p>}
+        {upgradeMessage && <p className="hint">{upgradeMessage}</p>}
+        {upgrade?.helper && (
+          <button className="primary" type="button" data-testid="upgrade-start" disabled={upgrading} onClick={async () => {
+            setUpgrading(true);
+            setUpgradeError('');
+            try {
+              const result = await api<{ message: string }>('/api/system/upgrade', { method: 'POST' });
+              setUpgradeMessage(result.message);
+            } catch (err: any) {
+              setUpgradeError(err.message);
+            } finally {
+              setUpgrading(false);
+            }
+          }}>{upgrading ? '正在请求升级…' : '开始升级'}</button>
+        )}
+      </section>
 
       <section className="panel" data-testid="theme-settings">
         <h3>外观</h3>

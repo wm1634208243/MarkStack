@@ -1,0 +1,10 @@
+# 可选：让网页里的「开始升级」连到本机升级助手。
+# 先启动 scripts/upgrade-helper.py，再：
+# docker compose -f docker-compose.yml -f docker-compose.upgrade.yml up -d
+# 默认安装不要使用这个文件。它不会把 Docker 套接字挂进应用容器。
+services:
+  markstack:
+    environment:
+      MARKSTACK_UPGRADE_TOKEN: ${MARKSTACK_UPGRADE_TOKEN:?set MARKSTACK_UPGRADE_TOKEN}
+    volumes:
+      - ${MARKSTACK_UPGRADE_SOCKET:?set MARKSTACK_UPGRADE_SOCKET}:/run/markstack/upgrade.sock

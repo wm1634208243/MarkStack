@@ -12,6 +12,10 @@ RUN npm run build -w @markstack/web
 ENV NODE_ENV=production
 ENV PORT=8787
 ENV DATA_DIR=/data
+ARG MARKSTACK_REVISION=dev
+ARG MARKSTACK_VERSION=dev
+ENV MARKSTACK_REVISION=${MARKSTACK_REVISION}
+ENV MARKSTACK_VERSION=${MARKSTACK_VERSION}
 EXPOSE 8787
 
 CMD ["node", "--disable-warning=ExperimentalWarning", "server/src/index.ts"]

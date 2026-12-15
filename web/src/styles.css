@@ -246,6 +246,16 @@ a.primary { display: inline-flex; align-items: center; justify-content: center; 
 .install-banner p { margin: 4px 0 0; }
 .install-banner ol { margin: 0; padding-left: 1.2em; color: var(--muted); font-size: 13px; }
 .install-banner li + li { margin-top: 4px; }
+.upgrade-cmd {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-stroke);
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
 .folder-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 
 .library { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }
