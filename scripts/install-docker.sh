@@ -19,12 +19,12 @@ case "${MARKSTACK_UPGRADE_HELPER:-1}" in
   *) ENABLE_HELPER=1 ;;
 esac
 
-if [[ -z "${HOME:-}" ]]; then
-  echo "需要 HOME，用来把数据目录挂到本机。"
-  exit 1
+if [[ -n "${HOME:-}" ]]; then
+  STATE="${HOME}/.markstack"
+else
+  STATE="${PWD:-.}/.markstack"
 fi
-STATE="${HOME}/.markstack"
-DATA_HOST="${MARKSTACK_DATA_DIR:-${HOME}/.markstack-data}"
+DATA_HOST="${MARKSTACK_DATA_DIR:-${PWD:-.}/markstack-data}"
 mkdir -p "${STATE}" "${DATA_HOST}"
 chmod 700 "${STATE}" "${DATA_HOST}" || true
 
@@ -34,7 +34,13 @@ docker pull "${IMAGE}"
 if docker ps --format '{{.Names}}' | grep -qx "${NAME}"; then
   docker stop "${NAME}" >/dev/null
 fi
-if [[ -z "$(ls -A "${DATA_HOST}")" ]] && docker volume inspect "${VOLUME}" >/dev/null 2>&1; then
+if [[ -z "$(ls -A "${DATA_HOST}")" && -n "${HOME:-}" && -d "${HOME}/.markstack-data" && -n "$(ls -A "${HOME}/.markstack-data" 2>/dev/null || true)" ]]; then
+  cp -a "${HOME}/.markstack-data"/. "${DATA_HOST}"/
+  chmod 700 "${DATA_HOST}" || true
+  if [[ -f "${DATA_HOST}/initial-password.txt" ]]; then
+    chmod 600 "${DATA_HOST}/initial-password.txt" || true
+  fi
+elif [[ -z "$(ls -A "${DATA_HOST}")" ]] && docker volume inspect "${VOLUME}" >/dev/null 2>&1; then
   docker run --rm \
     -v "${VOLUME}:/old:ro" \
     -v "${DATA_HOST}:/data" \
@@ -127,8 +133,8 @@ echo "找到「初次密码：」那一行。如果日志已经滚掉，并且�
 echo "  cat ${DATA_HOST}/initial-password.txt"
 echo "登录后请立刻在「设置」里修改密码。修改成功后，这个文件会被删除。"
 echo
-echo "数据目录： ${DATA_HOST} （权限 700）"
-echo "原来的 Docker 卷 ${VOLUME} 如果存在，只在数据目录还是空的时候复制一次，卷本身不会删除。"
+echo "数据目录： ${DATA_HOST} （相对当前目录是 ./markstack-data，权限 700）"
+echo "如果 ~/.markstack-data 或 Docker 卷 ${VOLUME} 里已有数据，只在这个目录还是空的时候复制一次。原来的目录和卷都不会删除。"
 echo "停止： docker stop ${NAME}"
 if [[ "${ENABLE_HELPER}" == "1" ]]; then
   echo "更新： 重新运行这一条安装命令，或登录后打开「设置 → 升级」。数据目录会保留。"

@@ -9,8 +9,12 @@ services:
       - |
         set -eu
         chmod 700 /data
-        if [ -z "$$(ls -A /data)" ] && [ -n "$$(ls -A /old 2>/dev/null || true)" ]; then
-          cp -a /old/. /data/
+        if [ -z "$$(ls -A /data)" ]; then
+          if [ -d /previous-host ] && [ -n "$$(ls -A /previous-host 2>/dev/null || true)" ]; then
+            cp -a /previous-host/. /data/
+          elif [ -d /old ] && [ -n "$$(ls -A /old 2>/dev/null || true)" ]; then
+            cp -a /old/. /data/
+          fi
           chmod 700 /data
         fi
         if [ -f /data/initial-password.txt ]; then
@@ -20,7 +24,8 @@ services:
       markstack.role: data-prepare
     volumes:
       - markstack-data:/old:ro
-      - ${HOME}/.markstack-data:/data
+      - ${HOME}/.markstack-data:/previous-host:ro
+      - ./markstack-data:/data
 
   markstack:
     image: ghcr.io/wm1634208243/markstack:latest
@@ -32,7 +37,7 @@ services:
       DATA_DIR: /data
       MARKSTACK_USERNAME: admin
     volumes:
-      - ${HOME}/.markstack-data:/data
+      - ./markstack-data:/data
       - ${HOME}/.markstack:/run/markstack
     restart: unless-stopped
     depends_on:

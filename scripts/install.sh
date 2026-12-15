@@ -19,9 +19,11 @@ else
   exit 1
 fi
 
+mkdir -p "${ROOT}/markstack-data"
+chmod 700 "${ROOT}/markstack-data" || true
 if [[ -n "${HOME:-}" ]]; then
-  mkdir -p "${HOME}/.markstack" "${HOME}/.markstack-data"
-  chmod 700 "${HOME}/.markstack" "${HOME}/.markstack-data" || true
+  mkdir -p "${HOME}/.markstack"
+  chmod 700 "${HOME}/.markstack" || true
 fi
 
 echo "正在拉取并启动 MarkStack…"
@@ -35,11 +37,11 @@ echo "这是单用户服务。第一次启动会生成随机初始密码，只�
 echo "查看方式："
 echo "  docker compose logs markstack"
 echo "找到「初次密码：」那一行。如果日志已经滚掉，并且你还没有改过密码："
-echo "  cat ${HOME}/.markstack-data/initial-password.txt"
+echo "  cat ./markstack-data/initial-password.txt"
 echo "登录后请立刻在「设置」里修改密码。修改成功后，这个文件会被删除。"
 echo
-echo "数据目录： ${HOME}/.markstack-data"
-echo "如果这是从旧的命名卷迁过来的，卷还在，没有删除。"
+echo "数据目录： ./markstack-data （就在这个 Compose 文件旁边）"
+echo "如果 ~/.markstack-data 或旧的命名卷里已有数据，只在这个目录还是空的时候复制一次。原来的目录和卷都还在。"
 echo "停止： docker compose stop"
 echo "登录并修改初始密码后，打开「设置 → 升级」可以拉取已发布镜像并重建容器。数据目录会保留。"
 echo "备份数据卷见 README 的「备份与恢复」。"

@@ -6,7 +6,7 @@
 
 ## 安全与初次密码
 
-第一次启动时，服务会生成一个随机密码，并且**只在日志里打印一次**。同时把它写到数据目录的 `initial-password.txt`（权限 600）。默认的一条命令安装和 Compose 都把数据目录挂在主机的 `~/.markstack-data`，所以这个文件就是 `~/.markstack-data/initial-password.txt`。目录权限是 700。默认用户名是 `admin`，可以用环境变量 `MARKSTACK_USERNAME` 改掉。不要把密码写进仓库或 Compose 文件。
+第一次启动时，服务会生成一个随机密码，并且**只在日志里打印一次**。同时把它写到数据目录的 `initial-password.txt`（权限 600）。数据目录跟着安装位置走，不固定在某个用户的主目录：Compose 用的是 `docker-compose.yml` 旁边的 `./markstack-data`，一条命令安装用的是执行命令时所在目录下的 `./markstack-data`。目录权限是 700。默认用户名是 `admin`，可以用环境变量 `MARKSTACK_USERNAME` 改掉。不要把密码写进仓库或 Compose 文件。
 
 登录之后必须先修改密码，否则不能读写书签和笔记。修改成功后，`initial-password.txt` 会被删除，其他会话也会退出。
 
@@ -30,16 +30,16 @@ Markdown 会先转义再渲染，不执行原始 HTML。响应带有限制性的
 curl -fsSL https://raw.githubusercontent.com/wm1634208243/MarkStack/main/scripts/install-docker.sh | bash
 ```
 
-打开 http://127.0.0.1:8787 。数据在主机的 `~/.markstack-data`，对应容器内的 `/data`。
+打开 http://127.0.0.1:8787 。数据在当前目录的 `./markstack-data`，对应容器内的 `/data`。
 
 ```bash
 docker logs markstack
-cat ~/.markstack-data/initial-password.txt
+cat ./markstack-data/initial-password.txt
 ```
 
 如果还没有改过密码，上面这条 `cat` 就能读到初次密码。登录并修改密码之后，这个文件会被删除。
 
-已经用命名卷 `markstack-data` 装过的实例，再运行这一条安装命令时，如果 `~/.markstack-data` 还是空的，会把卷里的文件复制过去。原来的卷保留，不会删除。停止：`docker stop markstack`。
+已经用命名卷 `markstack-data`，或者上一版的 `~/.markstack-data` 装过的实例，再运行这一条安装命令时，如果 `./markstack-data` 还是空的，会先复制 `~/.markstack-data`，没有的话再复制命名卷。原来的目录和卷都保留，不会删除。停止：`docker stop markstack`。
 
 ### Docker Compose
 
@@ -50,14 +50,14 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose 默认拉取 `ghcr.io/wm1634208243/markstack:latest`，不会在本机构建，并且会同时启动升级助手。数据目录是主机的 `~/.markstack-data`。以前的命名卷仍写在 Compose 文件里（`docker volume ls` 里通常是 `目录名_markstack-data`）。`docker compose up -d` 时，如果主机目录还是空的，而这个卷里已经有文件，会先把卷里的内容复制到主机目录。复制不会删除原来的卷。
+Compose 默认拉取 `ghcr.io/wm1634208243/markstack:latest`，不会在本机构建，并且会同时启动升级助手。数据目录是 Compose 文件旁边的 `./markstack-data`，换一个目录放 Compose 文件，数据就跟到那个目录。以前的命名卷仍写在 Compose 文件里（`docker volume ls` 里通常是 `目录名_markstack-data`）。`docker compose up -d` 时，如果 `./markstack-data` 还是空的，会先复制 `~/.markstack-data` 里的文件；那里没有的话，再复制命名卷。原来的目录和卷都不会删除。
 
-已经在跑、数据还在命名卷里的实例，在原来的目录执行：
+已经在跑的实例，在放着 `docker-compose.yml` 的目录执行：
 
 ```bash
 docker compose stop markstack
 docker compose up -d
-cat ~/.markstack-data/initial-password.txt
+cat ./markstack-data/initial-password.txt
 ```
 
 `stop` 只停应用容器，好让复制时数据库已经写完。不要加 `-v`。升级助手可以继续跑。
@@ -79,7 +79,7 @@ chmod +x scripts/install.sh
 
 登录并修改初始密码之后，打开「设置 → 升级」。默认的一条命令安装和默认的 Docker Compose 都会连上升级助手，页面上有「开始升级」。它显示当前镜像版本和 GitHub 上 `latest` 的版本。
 
-开始升级会拉取 `ghcr.io/wm1634208243/markstack:latest`，按当前容器的端口、环境变量和挂载重建。主机上的 `~/.markstack-data` 会保留。应用容器里的进程换不了自己的镜像，所以助手是旁边单独的容器：Docker 套接字只挂在助手上，不挂进应用容器。助手只接受本机套接字里的这一条升级请求，不会删除数据目录或原来的数据卷，也不会换成别的镜像。
+开始升级会拉取 `ghcr.io/wm1634208243/markstack:latest`，按当前容器的端口、环境变量和挂载重建。旁边的 `./markstack-data` 会保留。应用容器里的进程换不了自己的镜像，所以助手是旁边单独的容器：Docker 套接字只挂在助手上，不挂进应用容器。助手只接受本机套接字里的这一条升级请求，不会删除数据目录、上一版主目录里的数据，或原来的数据卷，也不会换成别的镜像。
 
 令牌由助手生成，写在 `~/.markstack/upgrade.token`，权限 600，不会进仓库。没有登录的请求和扩展登录令牌都不能调用升级接口。
 
@@ -197,24 +197,24 @@ Chrome、Edge 和其他 Chromium 浏览器不允许普通网页直接安装扩�
 
 页面存档存在 SQLite 的书签字段里，不另存文件，所以 JSON 备份已经包含它们。
 
-整目录备份（包含数据库文件和尚未删除的初始密码文件）。数据在主机的 `~/.markstack-data`：
+整目录备份（包含数据库文件和尚未删除的初始密码文件）。数据在 Compose 文件旁边的 `./markstack-data`：
 
 ```bash
 docker compose stop markstack
-tar czf markstack-data.tgz -C ~/.markstack-data .
+tar czf markstack-data.tgz -C markstack-data .
 docker compose start markstack
 ```
 
-一条命令安装时，把 `docker compose` 换成 `docker stop markstack` 和 `docker start markstack`。恢复：
+一条命令安装时，在当时执行安装命令的目录里，把 `docker compose` 换成 `docker stop markstack` 和 `docker start markstack`。恢复：
 
 ```bash
 docker compose stop markstack
-rm -rf ~/.markstack-data/*
-tar xzf markstack-data.tgz -C ~/.markstack-data
+rm -rf markstack-data/*
+tar xzf markstack-data.tgz -C markstack-data
 docker compose start markstack
 ```
 
-以前的命名卷如果还在，只是迁移前留下的副本，默认安装不再把它挂进应用容器，也不会删除它。
+上一版的 `~/.markstack-data` 和命名卷如果还在，只是迁移前留下的副本。默认安装不再把它们挂进应用容器，也不会删除它们。
 
 ## 许可
 

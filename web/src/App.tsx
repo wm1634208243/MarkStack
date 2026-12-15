@@ -258,7 +258,7 @@ function Login({ onSuccess }: { onSuccess: (user: User) => Promise<void> }) {
           <label><span>密码</span><input data-testid="login-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label>
           {error && <p className="error">{error}</p>}
           <button className="primary" type="submit" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
-          <p className="hint">单用户服务。第一次启动的密码写在服务器日志，以及主机 ~/.markstack-data/initial-password.txt（权限 600），登录后必须修改。网页会话放在 HttpOnly Cookie 里，不会写进 localStorage。</p>
+          <p className="hint">单用户服务。第一次启动的密码写在服务器日志，以及数据目录里的 initial-password.txt（权限 600）。默认安装时，这个目录是 Compose 文件或安装命令所在目录下的 ./markstack-data。登录后必须修改。网页会话放在 HttpOnly Cookie 里，不会写进 localStorage。</p>
         </form>
       </div>
     </div>

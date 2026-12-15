@@ -119,7 +119,8 @@ test('upgrade helper does not delete volumes or mount the docker socket', async 
   assert.equal(installer.includes('docker volume rm'), false);
   assert.equal(installer.includes('volume rm'), false);
   assert.match(installer, /MARKSTACK_UPGRADE_HELPER:-1/);
-  assert.match(installer, /\.markstack-data/);
+  assert.match(installer, /PWD:-\.}\/markstack-data/);
+  assert.match(installer, /HOME\}\/\.markstack-data/);
   assert.match(installer, /cp -a/);
   assert.equal(installer.includes('docker volume rm'), false);
   const appRun = installer.slice(installer.lastIndexOf('docker run -d'));
@@ -127,7 +128,9 @@ test('upgrade helper does not delete volumes or mount the docker socket', async 
   assert.match(appRun, /DATA_HOST/);
   const [appService, helperService] = compose.split(/^  upgrade-helper:/m);
   assert.equal(appService.includes('docker.sock'), false);
-  assert.match(appService, /\$\{HOME\}\/\.markstack-data:\/data/);
+  assert.match(appService, /\.\/markstack-data:\/data/);
+  assert.equal(appService.includes('${HOME}/.markstack-data:/data'), false);
+  assert.match(appService, /\$\{HOME\}\/\.markstack-data:\/previous-host:ro/);
   assert.match(appService, /markstack-data:\/old:ro/);
   assert.match(appService, /cp -a/);
   assert.match(compose, /^volumes:\n  markstack-data:/m);
@@ -175,7 +178,21 @@ test('host data directory copies an existing volume only when it is empty', () =
     test ! -f "$dst/extra.txt"
     test -f "$src/extra.txt"
     test -f "$src/initial-password.txt"
-    rm -rf "$src" "$dst"
+    previous=$(mktemp -d)
+    volume=$(mktemp -d)
+    fresh=$(mktemp -d)
+    printf from-home > "$previous/initial-password.txt"
+    printf from-volume > "$volume/initial-password.txt"
+    chmod 700 "$fresh"
+    if [ -z "$(ls -A "$fresh")" ] && [ -n "$(ls -A "$previous")" ]; then
+      cp -a "$previous"/. "$fresh"/
+    elif [ -z "$(ls -A "$fresh")" ] && [ -n "$(ls -A "$volume")" ]; then
+      cp -a "$volume"/. "$fresh"/
+    fi
+    test "$(cat "$fresh/initial-password.txt")" = from-home
+    test "$(cat "$volume/initial-password.txt")" = from-volume
+    test -d "$previous"
+    rm -rf "$src" "$dst" "$previous" "$volume" "$fresh"
   `], { encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });
