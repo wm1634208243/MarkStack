@@ -13,13 +13,7 @@ type View = 'bookmarks' | 'later' | 'notes' | 'trash' | 'tools' | 'settings';
 type User = { id: string; username: string; mustChangePassword: boolean; themeId: string };
 
 function Mark() {
-  return (
-    <div className="mark" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
-  );
+  return <img className="mark" src="/favicon.png" alt="" />;
 }
 
 export function App() {
